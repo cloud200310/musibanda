@@ -1,0 +1,89 @@
+# Musibanda API
+
+Express, TypeScript, and PostgreSQL API for account authentication, musician discovery, and administrator views.
+
+## Local setup
+
+Requirements: Node.js 20.9+, PostgreSQL, and `psql`.
+
+1. Create a PostgreSQL database named `musibanda`.
+2. From `backend/`, run `npm install`.
+3. Copy `.env.example` to `.env` and set `DATABASE_URL` to the local database connection string. Keep `.env` private; it is ignored by Git. Set `DATABASE_URL` in your shell as well when running `psql` (`psql` does not load `.env` files).
+4. Apply the initial schema from the repository root:
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/001_initial_schema.sql
+   ```
+
+   In PowerShell, set `$env:DATABASE_URL` in the current terminal, then use `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/001_initial_schema.sql`.
+
+5. Apply the musician discovery migration:
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/002_musician_discovery.sql
+   ```
+
+   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/002_musician_discovery.sql`. Existing profiles retain their current data; musicians can optionally add a starting price, event types, and image URL.
+
+6. Apply the structured musician location migration:
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/003_musician_locations.sql
+   ```
+
+   It adds nullable PSGC region, province, and city/municipality codes. Existing free-text city values are preserved and are not guessed or backfilled.
+
+7. Apply the account profile image migration:
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/004_user_profile_images.sql
+   ```
+
+   It adds a nullable image URL to user accounts. Existing musician image URLs remain in `musician_profiles`.
+
+8. Start the API with `npm run dev`. The health check at `/api/health` verifies the PostgreSQL connection.
+
+Set `FRONTEND_ORIGIN` to the exact browser origin allowed to call the API. For local Vite development, use `http://localhost:5173`.
+
+## Initial administrator
+
+Create the first administrator only after applying the schema. Supply the values in your local shell environment; do not put real passwords in source control or frontend variables.
+
+PowerShell:
+
+```powershell
+$env:ADMIN_NAME = "Musibanda Administrator"
+$env:ADMIN_EMAIL = "admin@example.com"
+$env:ADMIN_PHONE = "+639171234567"
+$env:ADMIN_PASSWORD = Read-Host "Administrator password"
+npm run admin:create
+```
+
+The command requires at least 12 characters with uppercase, lowercase, and numeric characters, hashes the password with bcrypt, and inserts an administrator account. It does not contain a default password.
+
+## API routes
+
+- `POST /api/auth/register` — create a customer or musician account; public registration cannot grant administrator role.
+- `POST /api/auth/login` — authenticate and issue an HTTP-only session cookie.
+- `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes require exactly 8 characters.
+- `GET /api/auth/me` — return the current authenticated account.
+- `POST /api/auth/logout` — revoke the current session.
+- `POST /api/profile-image` — authenticated multipart upload using the `image` field; JPG, PNG, and WebP files up to 5 MB are decoded, resized, and stored as WebP. Musician images update `musician_profiles`; other account images update `users`.
+- `/uploads/profile-images/*` — public read-only access to processed profile images. Local development defaults to `backend/uploads`; set `UPLOAD_DIR` to the mounted persistent volume path in production.
+- `/api/musicians/*` — authenticated musician listing and profile endpoints. Public listings and detail responses include only complete profiles (stage/band name, bio, at least one genre, and city). Search filters support PSGC location codes, multiple genres, event type, and price range. Listing responses exclude account email and phone; musician profile edits are limited to the authenticated musician's own profile.
+- `/api/admin/*` — administrator-only dashboard, users, musicians, bookings, payments, and notification routes.
+
+Sessions are random opaque tokens stored as SHA-256 hashes in PostgreSQL. Cookies are HTTP-only and `SameSite=Lax` in development. Production cookies use `SameSite=None; Secure` so browsers can send the session to a separately hosted frontend/API; configure `FRONTEND_ORIGIN` to the exact HTTPS frontend origin and `VITE_API_URL` to the HTTPS API base ending in `/api`. Sign-in is limited to 20 attempts per 15 minutes, and authenticated password changes are limited to 5 attempts per 15 minutes. Registration, session checks, and logout are not counted by the sign-in limiter. Invalid credentials and a temporarily limited sign-in both use the same generic message. Requests use parameterized SQL and backend validation.
+
+## Tests and build
+
+```sh
+npm test
+npm run build
+```
+
+The tests cover registration role/password validation, administrator authorization, and rejection of unauthenticated musician API requests. Profile data queries require a configured PostgreSQL database; the health endpoint and local UI can be used to exercise database-backed flows. Admin pages show live query results, not placeholder statistics. Payment verification is intentionally read-only until a verification workflow is defined.
+
+## Railway
+
+Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, `NODE_ENV=production`, and `UPLOAD_DIR` in backend service variables. For example, mount a Railway Volume at `/data` and set `UPLOAD_DIR=/data` so profile images survive deploys and restarts. Uploads fail explicitly in production if `UPLOAD_DIR` is unset. Deploy the backend with `npm run build` and `npm start`. For a new Railway database, apply migrations `001` through `004`; for an existing database, apply any missing migrations in order. Configure frontend `VITE_API_URL` at build time with the deployed API base URL ending in `/api`.
