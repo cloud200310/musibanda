@@ -15,7 +15,9 @@ import Musicians from './pages/admin/Musicians'
 import Bookings from './pages/admin/Bookings'
 import Payments from './pages/admin/Payments'
 import Notifications from './pages/admin/Notifications'
+import BookMusician from './pages/customer/BookMusician'
 import BrowseMusicians from './pages/customer/BrowseMusicians'
+import CustomerBookings from './pages/customer/Bookings'
 import MusicianProfilePage from './pages/customer/MusicianProfile'
 import MusicianBookings from './pages/musician/Bookings'
 import MusicianProfileEditor from './pages/musician/Profile'
@@ -78,6 +80,11 @@ function ApplicationRoutes() {
           <Route path="/account/settings" element={<AccountSettings />} />
           <Route path="/musicians" element={<BrowseMusicians />} />
           <Route path="/musicians/:id" element={<MusicianProfilePage />} />
+        </Route>
+        <Route element={<RequireRole role="customer" />}>
+          <Route path="/musicians/:id/book" element={<BookMusician />} />
+          <Route path="/customer/bookings" element={<CustomerBookings />} />
+          <Route path="/customer/payments" element={<Navigate to="/customer/bookings" replace />} />
         </Route>
         <Route element={<RequireRole role="musician" />}>
           <Route path="/musician/profile" element={<MusicianProfileEditor />} />

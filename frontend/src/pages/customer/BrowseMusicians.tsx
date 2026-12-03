@@ -104,7 +104,7 @@ export default function BrowseMusicians() {
                     <p className="mt-4 text-sm font-semibold text-white">{musician.starting_price !== null ? `From ${pesoFormatter.format(Number(musician.starting_price))}` : 'Contact for rates'}</p>
                     <div className="mt-5 grid grid-cols-2 gap-2">
                       <Link to={`/musicians/${musician.id}`} className="rounded-xl border border-[#303642] px-3 py-2.5 text-center text-xs font-bold text-slate-200 transition hover:border-blue-400 hover:text-blue-300">View Profile</Link>
-                      <button type="button" disabled title="Booking requests are not available yet." className="cursor-not-allowed rounded-xl bg-blue-600/20 px-3 py-2.5 text-xs font-bold text-blue-200/60">Book Now</button>
+                      <Link to={`/musicians/${musician.id}/book`} className="rounded-xl bg-blue-600 px-3 py-2.5 text-center text-xs font-bold text-white transition hover:bg-blue-500">Book Now</Link>
                     </div>
                   </div>
                 </article>

@@ -61,7 +61,7 @@ export default function MusicianProfilePage() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Starting price</p>
                   <p className="mt-1 text-xl font-bold text-white">{musician.starting_price ? pesoFormatter.format(Number(musician.starting_price)) : 'Contact for rates'}</p>
                 </div>
-                <button type="button" disabled title="Booking requests are not available yet." className="cursor-not-allowed rounded-xl bg-blue-600/30 px-5 py-3 text-sm font-bold text-blue-100/60">Book Now</button>
+                <Link to={`/musicians/${musician.id}/book`} className="rounded-xl bg-blue-600 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-blue-500">Book Now</Link>
               </div>
             </div>
           </article>

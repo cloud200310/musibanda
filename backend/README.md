@@ -41,7 +41,15 @@ Requirements: Node.js 20.9+, PostgreSQL, and `psql`.
 
    It adds a nullable image URL to user accounts. Existing musician image URLs remain in `musician_profiles`.
 
-8. Start the API with `npm run dev`. The health check at `/api/health` verifies the PostgreSQL connection.
+8. Apply the booking workflow migration:
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/005_booking_workflow.sql
+   ```
+
+   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/005_booking_workflow.sql`. It adds event and venue fields, booking workflow statuses, deposit tracking, payment history, and notification references while preserving existing booking records.
+
+9. Start the API with `npm run dev`. The health check at `/api/health` verifies the PostgreSQL connection.
 
 Set `FRONTEND_ORIGIN` to the exact browser origin allowed to call the API. For local Vite development, use `http://localhost:5173`.
 
@@ -68,7 +76,12 @@ The command requires 12–64 characters with uppercase, lowercase, and numeric c
 - `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes allow 8–64 characters without requiring a particular mix of letters, numbers, or symbols.
 - `GET /api/auth/me` — return the current authenticated account.
 - `POST /api/auth/logout` — revoke the current session.
-- `GET /api/bookings/mine` — return booking requests and customer contact details for the authenticated musician's own account.
+- `GET /api/bookings/mine` — return only the authenticated customer's bookings or the authenticated musician's assigned bookings, including relevant payment history.
+- `POST /api/bookings` — create a customer booking request using the musician's saved starting price and required event/venue details.
+- `PATCH /api/bookings/:id/status` — musician accepts/rejects a pending request or marks a past confirmed performance completed.
+- `PATCH /api/bookings/:id/cancel` — customer cancels their own unconfirmed booking.
+- `POST /api/bookings/:id/payments` — customer records a GCash, Maya, or bank-transfer reference for the server-calculated deposit or balance. The record remains pending until an administrator verifies it.
+- `GET /api/notifications/mine` — return the authenticated customer's or musician's notifications, including an upcoming-performance reminder within 24 hours.
 - `POST /api/profile-image` — authenticated multipart upload using the `image` field; JPG, PNG, and WebP files up to 5 MB are decoded, resized, and stored as WebP. Musician images update `musician_profiles`; other account images update `users`.
 - `/uploads/profile-images/*` — public read-only access to processed profile images. Local development defaults to `backend/uploads`; set `UPLOAD_DIR` to the mounted persistent volume path in production.
 - `/api/musicians/*` — authenticated musician listing and profile endpoints. Public listings and detail responses include only complete profiles (stage/band name, bio, at least one genre, and city). Search filters support PSGC location codes, multiple genres, event type, and price range. Listing responses exclude account email and phone; musician profile edits are limited to the authenticated musician's own profile.
@@ -83,8 +96,10 @@ npm test
 npm run build
 ```
 
-The tests cover registration role/password validation, administrator authorization, and rejection of unauthenticated musician API requests. Profile data queries require a configured PostgreSQL database; the health endpoint and local UI can be used to exercise database-backed flows. Admin pages show live query results, not placeholder statistics. Payment verification is intentionally read-only until a verification workflow is defined.
+Booking requests require an active musician profile with a starting price. The platform requests a 30% deposit after musician acceptance; the remaining balance can be submitted after deposit verification. Payment references are manually verified by an administrator. No payment gateway or real-time money transfer is configured, and the app never marks a customer-submitted reference as paid without administrator verification. Customers may cancel before confirmation; confirmed bookings and any refunds require administrator handling. In-app booking notifications are stored in the existing notifications table; email notifications are not configured.
+
+The tests cover booking input validation, authentication, registration password rules, and administrator authorization. Applying migration `005` is required before using the booking workflow.
 
 ## Railway
 
-Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, `NODE_ENV=production`, and `UPLOAD_DIR` in backend service variables. For example, mount a Railway Volume at `/data` and set `UPLOAD_DIR=/data` so profile images survive deploys and restarts. Uploads fail explicitly in production if `UPLOAD_DIR` is unset. Deploy the backend with `npm run build` and `npm start`. For a new Railway database, apply migrations `001` through `004`; for an existing database, apply any missing migrations in order. Configure frontend `VITE_API_URL` at build time with the deployed API base URL ending in `/api`.
+Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, `NODE_ENV=production`, and `UPLOAD_DIR` in backend service variables. For example, mount a Railway Volume at `/data` and set `UPLOAD_DIR=/data` so profile images survive deploys and restarts. Uploads fail explicitly in production if `UPLOAD_DIR` is unset. Deploy the backend with `npm run build` and `npm start`. For a new Railway database, apply migrations `001` through `005`; for an existing database, apply any missing migrations in order. Configure frontend `VITE_API_URL` at build time with the deployed API base URL ending in `/api`.

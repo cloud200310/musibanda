@@ -10,6 +10,7 @@ import adminRouter from './routes/admin.js'
 import authRouter from './routes/auth.js'
 import bookingsRouter from './routes/bookings.js'
 import musiciansRouter from './routes/musicians.js'
+import notificationsRouter from './routes/notifications.js'
 import profileImageRouter from './routes/profileImage.js'
 
 const app = express()
@@ -57,6 +58,7 @@ app.get('/api/health', async (_req, res, next) => {
 
 app.use('/api/auth', authRouter)
 app.use('/api/bookings', requireAuth, bookingsRouter)
+app.use('/api/notifications', requireAuth, notificationsRouter)
 app.use('/api/profile-image', requireAuth, profileImageRouter)
 app.use('/api/musicians', requireAuth, musiciansRouter)
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter)

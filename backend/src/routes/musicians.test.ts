@@ -80,8 +80,24 @@ test('private APIs reject unauthenticated requests', async (context) => {
   assert.ok(address && typeof address !== 'string')
   const origin = `http://127.0.0.1:${address.port}`
 
-  for (const path of ['/api/musicians', '/api/musicians/me/profile', '/api/bookings/mine']) {
+  for (const path of [
+    '/api/musicians',
+    '/api/musicians/me/profile',
+    '/api/bookings/mine',
+    '/api/notifications/mine',
+  ]) {
     const response = await fetch(`${origin}${path}`)
+    assert.equal(response.status, 401)
+    assert.deepEqual(await response.json(), { message: 'Please sign in to continue.' })
+  }
+
+  for (const [path, method] of [
+    ['/api/bookings', 'POST'],
+    ['/api/bookings/00000000-0000-4000-8000-000000000000/status', 'PATCH'],
+    ['/api/bookings/00000000-0000-4000-8000-000000000000/cancel', 'PATCH'],
+    ['/api/bookings/00000000-0000-4000-8000-000000000000/payments', 'POST'],
+  ]) {
+    const response = await fetch(`${origin}${path}`, { method })
     assert.equal(response.status, 401)
     assert.deepEqual(await response.json(), { message: 'Please sign in to continue.' })
   }
