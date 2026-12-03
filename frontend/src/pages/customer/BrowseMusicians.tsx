@@ -98,7 +98,8 @@ export default function BrowseMusicians() {
                   <div className="p-5">
                     <h2 className="text-lg font-bold text-white">{musician.stage_name}</h2>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={15} />{musician.city ? `${musician.city}, Philippines` : 'Location not provided'}</p>
-                    <p className="mt-4 min-h-10 text-sm leading-5 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
+                    <p className="mt-4 min-h-10 line-clamp-3 text-sm leading-5 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
+                    {musician.bio && <Link to={`/musicians/${musician.id}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-300 transition hover:text-blue-200">Read more <ArrowRight size={13} /></Link>}
                     {musician.event_types.length > 0 && <p className="mt-3 text-xs text-slate-400">Events: {musician.event_types.slice(0, 3).join(' · ')}</p>}
                     <p className="mt-4 text-sm font-semibold text-white">{musician.starting_price !== null ? `From ${pesoFormatter.format(Number(musician.starting_price))}` : 'Contact for rates'}</p>
                     <div className="mt-5 grid grid-cols-2 gap-2">
