@@ -8,6 +8,7 @@ import { pool } from './db/pool.js'
 import { requireAdmin, requireAuth } from './middleware/auth.js'
 import adminRouter from './routes/admin.js'
 import authRouter from './routes/auth.js'
+import bookingsRouter from './routes/bookings.js'
 import musiciansRouter from './routes/musicians.js'
 import profileImageRouter from './routes/profileImage.js'
 
@@ -55,6 +56,7 @@ app.get('/api/health', async (_req, res, next) => {
 })
 
 app.use('/api/auth', authRouter)
+app.use('/api/bookings', requireAuth, bookingsRouter)
 app.use('/api/profile-image', requireAuth, profileImageRouter)
 app.use('/api/musicians', requireAuth, musiciansRouter)
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter)

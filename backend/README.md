@@ -68,6 +68,7 @@ The command requires 12–64 characters with uppercase, lowercase, and numeric c
 - `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes allow 8–64 characters without requiring a particular mix of letters, numbers, or symbols.
 - `GET /api/auth/me` — return the current authenticated account.
 - `POST /api/auth/logout` — revoke the current session.
+- `GET /api/bookings/mine` — return booking requests and customer contact details for the authenticated musician's own account.
 - `POST /api/profile-image` — authenticated multipart upload using the `image` field; JPG, PNG, and WebP files up to 5 MB are decoded, resized, and stored as WebP. Musician images update `musician_profiles`; other account images update `users`.
 - `/uploads/profile-images/*` — public read-only access to processed profile images. Local development defaults to `backend/uploads`; set `UPLOAD_DIR` to the mounted persistent volume path in production.
 - `/api/musicians/*` — authenticated musician listing and profile endpoints. Public listings and detail responses include only complete profiles (stage/band name, bio, at least one genre, and city). Search filters support PSGC location codes, multiple genres, event type, and price range. Listing responses exclude account email and phone; musician profile edits are limited to the authenticated musician's own profile.
