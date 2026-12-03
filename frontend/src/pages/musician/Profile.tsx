@@ -58,7 +58,6 @@ export default function MusicianProfileEditor() {
   const [success, setSuccess] = useState('')
   const missingRequiredFields = [
     !form.stageName.trim() ? 'Stage or band name' : '',
-    !form.bio.trim() ? 'Short biography' : '',
     form.genres.length === 0 ? 'At least one music genre' : '',
     !form.city.trim() ? 'City or municipality' : '',
   ].filter((field) => field !== '')
@@ -150,7 +149,7 @@ export default function MusicianProfileEditor() {
               </ul>
             </>
           ) : (
-            <p className="font-semibold">All required profile details are filled. Save your profile to update your listing.</p>
+            <p className="font-semibold">Your profile is ready to appear in Browse Musicians. A short biography helps customers learn about you. Save your profile to update your listing.</p>
           )}
         </div>
         <form onSubmit={saveProfile} className="mt-8 space-y-6 rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-8">

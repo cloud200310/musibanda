@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   AudioLines,
   CalendarDays,
@@ -19,9 +20,11 @@ import {
 } from 'lucide-react'
 import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import SearchableMultiSelect from '../../components/SearchableMultiSelect'
+import { useAuth } from '../../auth/useAuth'
+import { apiRequest, getAssetUrl } from '../../lib/api'
 import { eventCategories, getBrowseMusiciansUrl } from '../../lib/events'
 import { emptyPhilippineLocation, type PhilippineLocationSelection } from '../../lib/philippineLocations'
-import { musicGenres } from '../../lib/musicians'
+import { musicGenres, type MusicianProfile } from '../../lib/musicians'
 
 const genres: { name: string; caption: string; icon: LucideIcon }[] = [
   { name: 'Acoustic', caption: 'Easygoing & intimate', icon: Guitar },
@@ -67,7 +70,43 @@ function Home() {
   const [location, setLocation] = useState<PhilippineLocationSelection>(emptyPhilippineLocation)
   const [selectedGenres, setSelectedGenres] = useState<string[]>([])
   const [eventType, setEventType] = useState('')
+  const [featuredResult, setFeaturedResult] = useState<{
+    userId: string
+    musicians: MusicianProfile[]
+    error?: string
+  } | null>(null)
+  const featuredCarouselRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const { user, loading: authLoading } = useAuth()
+  const featuredLoading = authLoading || Boolean(user && featuredResult?.userId !== user.id)
+  const featuredMusicians = user && featuredResult?.userId === user.id ? featuredResult.musicians : []
+  const featuredError = user && featuredResult?.userId === user.id ? featuredResult.error : undefined
+
+  useEffect(() => {
+    if (authLoading) return
+    if (!user) return
+
+    let active = true
+    apiRequest<{ musicians: MusicianProfile[] }>('/musicians')
+      .then(({ musicians }) => {
+        if (active) {
+          setFeaturedResult({ userId: user.id, musicians: musicians.slice(0, 12) })
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setFeaturedResult({
+            userId: user.id,
+            musicians: [],
+            error: error instanceof Error ? error.message : 'Could not load featured musicians.',
+          })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [authLoading, user])
 
   const searchMusicians = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -84,6 +123,13 @@ function Home() {
 
   const filterByGenre = (genre: string) => {
     navigate(getBrowseMusiciansUrl({ genre }))
+  }
+
+  const scrollFeaturedMusicians = (direction: -1 | 1) => {
+    featuredCarouselRef.current?.scrollBy({
+      left: featuredCarouselRef.current.clientWidth * direction * 0.8,
+      behavior: 'smooth',
+    })
   }
 
   return (
@@ -236,20 +282,105 @@ function Home() {
         </div>
       </section>
 
-      <section id="featured" className="scroll-mt-24 bg-white px-5 py-20 sm:px-8 lg:px-10 lg:py-24">
-        <div className="mx-auto grid max-w-7xl gap-8 rounded-3xl border border-[#303642] bg-[#1B1F29] p-7 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">A first listen</p>
-            <h2 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Discover real local musicians
-            </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-400">
-              Browse musician profiles supplied by Musibanda members. Sign in to explore genres, event types, locations, and starting rates.
-            </p>
+      <section id="featured" className="scroll-mt-24 bg-[#0B0D12] px-5 py-20 text-white sm:px-8 lg:px-10 lg:py-24">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">A first listen</p>
+              <h2 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                Featured Musicians &amp; Bands
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
+                Discover performers who have joined the Musibanda community.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link to="/musicians" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-500">
+                Browse all <ArrowRight size={16} />
+              </Link>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous featured musicians"
+                  onClick={() => scrollFeaturedMusicians(-1)}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-[#303642] bg-[#1B1F29] text-white transition hover:border-blue-400 hover:text-blue-300"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next featured musicians"
+                  onClick={() => scrollFeaturedMusicians(1)}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-[#303642] bg-[#1B1F29] text-white transition hover:border-blue-400 hover:text-blue-300"
+                >
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+            </div>
           </div>
-          <Link to="/musicians" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-blue-500">
-            Browse musicians <ArrowRight size={16} />
-          </Link>
+
+          {authLoading || featuredLoading ? (
+            <p role="status" className="mt-8 rounded-2xl border border-[#303642] bg-[#1B1F29] px-6 py-10 text-center text-sm text-slate-400">
+              Loading featured musicians…
+            </p>
+          ) : !user ? (
+            <div className="mt-8 rounded-2xl border border-[#303642] bg-[#1B1F29] px-6 py-10 text-center">
+              <p className="text-sm text-slate-300">Sign in to discover musician profiles from the Musibanda community.</p>
+              <Link to="/login" state={{ from: '/' }} className="mt-4 inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-500">
+                Sign in
+              </Link>
+            </div>
+          ) : featuredError ? (
+            <p role="alert" className="mt-8 rounded-2xl border border-rose-900 bg-rose-950/40 px-6 py-5 text-sm text-rose-200">
+              {featuredError}
+            </p>
+          ) : featuredMusicians.length === 0 ? (
+            <div className="mt-8 rounded-2xl border border-dashed border-[#303642] bg-[#111827] px-6 py-10 text-center">
+              <Music2 size={30} className="mx-auto text-slate-500" />
+              <p className="mt-4 font-semibold text-white">No featured musicians yet.</p>
+              <p className="mt-2 text-sm text-slate-400">Musician profiles appear here after their owners complete their profile.</p>
+            </div>
+          ) : (
+            <div
+              ref={featuredCarouselRef}
+              className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3 sm:gap-5"
+              aria-label="Featured musician profiles"
+            >
+              {featuredMusicians.map((musician) => {
+                const imageUrl = getAssetUrl(musician.profile_image_url)
+                return (
+                  <article key={musician.id} className="basis-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303642] bg-[#1B1F29] transition hover:border-blue-500/60 sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-2.5rem)/3)]">
+                    <Link to={`/musicians/${musician.id}`} className="block">
+                      <div className="relative grid aspect-[1.4] place-items-center overflow-hidden bg-[#111827]">
+                        {imageUrl ? (
+                          <img src={imageUrl} alt={`${musician.stage_name} performing`} loading="lazy" className="h-full w-full object-cover" />
+                        ) : (
+                          <Music2 size={48} className="text-blue-400/70" />
+                        )}
+                        <span className="absolute bottom-3 left-3 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white">
+                          Musician
+                        </span>
+                      </div>
+                      <div className="p-5">
+                        <p className="text-xs font-semibold text-blue-300">{musician.city}</p>
+                        <h3 className="mt-2 truncate text-lg font-bold text-white">{musician.stage_name}</h3>
+                        <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-slate-400">
+                          {musician.bio || 'Discover this performer on Musibanda.'}
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {musician.genres.slice(0, 3).map((genre) => (
+                            <span key={genre} className="rounded-full border border-[#303642] bg-[#111827] px-2.5 py-1 text-xs text-slate-300">
+                              {genre}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </Link>
+                  </article>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 

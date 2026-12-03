@@ -85,7 +85,7 @@ export default function BrowseMusicians() {
             <div className="rounded-2xl border border-dashed border-[#303642] bg-[#111827] px-6 py-14 text-center">
               <Music2 size={30} className="mx-auto text-slate-500" />
               <p className="mt-4 font-semibold text-white">No musicians found for your selected filters.</p>
-              <p className="mt-2 text-sm text-slate-400">Search filters match details saved by each musician; they do not set a musician’s location or rate. A listing needs a short bio, at least one genre, and a city or municipality. A saved starting price is needed to match a price range. Ask the musician to complete and save My Profile, then match your filters to those details.</p>
+              <p className="mt-2 text-sm text-slate-400">Search filters match details saved by each musician; they do not set a musician’s location or rate. A listing needs at least one genre and a city or municipality; a short bio is optional. A saved starting price is needed to match a price range. Ask the musician to complete and save My Profile, then match your filters to those details.</p>
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

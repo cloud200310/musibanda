@@ -76,7 +76,6 @@ export const profileSchema = z.object({
 })
 const completeProfilePredicate = `
   AND NULLIF(BTRIM(p.stage_name), '') IS NOT NULL
-  AND NULLIF(BTRIM(p.bio), '') IS NOT NULL
   AND CARDINALITY(p.genres) > 0
   AND NULLIF(BTRIM(p.city), '') IS NOT NULL
 `
