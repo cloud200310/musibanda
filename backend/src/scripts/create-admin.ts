@@ -2,7 +2,7 @@ import 'dotenv/config'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { pool } from '../db/pool.js'
-import { registerSchema } from '../validation/auth.js'
+import { administratorPasswordSchema, registerSchema } from '../validation/auth.js'
 
 async function createAdministrator() {
   const name = process.env.ADMIN_NAME?.trim()
@@ -12,10 +12,14 @@ async function createAdministrator() {
   if (!name || !email || !phone || !password) {
     throw new Error('Set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE, and ADMIN_PASSWORD for this command.')
   }
+  const parsedPassword = administratorPasswordSchema.safeParse(password)
+  if (!parsedPassword.success) {
+    throw new Error(parsedPassword.error.issues[0]?.message ?? 'Administrator password is invalid.')
+  }
   const parsed = registerSchema.safeParse({
     fullName: name,
     email,
-    password,
+    password: parsedPassword.data,
     phone,
     role: 'customer',
   })

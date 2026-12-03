@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changePasswordSchema, loginSchema, passwordSchema, registerSchema } from './auth.js'
+import {
+  administratorPasswordSchema,
+  changePasswordSchema,
+  loginSchema,
+  passwordSchema,
+  registerSchema,
+} from './auth.js'
 
 const validRegistration = {
   fullName: 'Avery Music',
@@ -22,25 +28,34 @@ test('registration accepts customer and musician roles only', () => {
   )
 })
 
-test('registration accepts the requested 8-character examples and rejects other lengths', () => {
-  for (const password of ['music123', 'band2026', 'artist88']) {
+test('registration accepts 8 to 64 characters without character-type requirements', () => {
+  for (const password of ['music123', 'band2026', 'artist88', 'password', '12345678', 'symbols!']) {
     assert.equal(registerSchema.safeParse({ ...validRegistration, password }).success, true)
   }
-  assert.equal(passwordSchema.safeParse('Ab!234xy').success, true)
+  assert.equal(passwordSchema.safeParse('x'.repeat(64)).success, true)
   assert.equal(registerSchema.safeParse({ ...validRegistration, email: 'not-an-email' }).success, false)
   assert.equal(passwordSchema.safeParse('short7').success, false)
-  assert.equal(passwordSchema.safeParse('longpassword').success, false)
+  assert.equal(passwordSchema.safeParse('x'.repeat(65)).success, false)
 })
 
-test('password changes use the same exact-length rule as registration', () => {
+test('password changes use the same 8 to 64 character rule as registration', () => {
   assert.equal(changePasswordSchema.safeParse({
     currentPassword: 'existing',
-    newPassword: 'music123',
+    newPassword: 'a simple passphrase with spaces and !',
   }).success, true)
   assert.equal(changePasswordSchema.safeParse({
     currentPassword: 'existing',
     newPassword: 'seven77',
   }).success, false)
+  assert.equal(changePasswordSchema.safeParse({
+    currentPassword: 'existing',
+    newPassword: 'x'.repeat(65),
+  }).success, false)
+})
+
+test('administrator passwords keep their separate complexity requirement', () => {
+  assert.equal(administratorPasswordSchema.safeParse('AdminPassword123').success, true)
+  assert.equal(administratorPasswordSchema.safeParse('simplepassword').success, false)
 })
 
 test('login validates an email and requires a password', () => {

@@ -1,2 +1,2 @@
-export const isValidPassword = (value: string) => value.length === 8
-export const passwordRequirement = 'Exactly 8 characters. Lowercase letters and numbers work; uppercase letters or symbols are optional.'
+export const isValidPassword = (value: string) => value.length >= 8 && value.length <= 64
+export const passwordRequirement = 'Use 8 to 64 characters. Letters, numbers, and symbols are all allowed.'

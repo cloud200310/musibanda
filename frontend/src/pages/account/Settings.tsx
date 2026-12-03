@@ -16,7 +16,7 @@ export default function AccountSettings() {
     setError('')
     setSuccess('')
     if (!isValidPassword(newPassword)) {
-      setError('New password must be exactly 8 characters.')
+      setError('New password must be between 8 and 64 characters.')
       return
     }
     if (newPassword !== confirmPassword) {
@@ -72,7 +72,7 @@ export default function AccountSettings() {
                 autoComplete="new-password"
                 required
                 minLength={8}
-                maxLength={8}
+                maxLength={64}
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
@@ -85,7 +85,7 @@ export default function AccountSettings() {
                 autoComplete="new-password"
                 required
                 minLength={8}
-                maxLength={8}
+                maxLength={64}
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"

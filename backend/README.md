@@ -59,13 +59,13 @@ $env:ADMIN_PASSWORD = Read-Host "Administrator password"
 npm run admin:create
 ```
 
-The command requires at least 12 characters with uppercase, lowercase, and numeric characters, hashes the password with bcrypt, and inserts an administrator account. It does not contain a default password.
+The command requires 12–64 characters with uppercase, lowercase, and numeric characters, hashes the password with bcrypt, and inserts an administrator account. It does not contain a default password.
 
 ## API routes
 
 - `POST /api/auth/register` — create a customer or musician account; public registration cannot grant administrator role.
 - `POST /api/auth/login` — authenticate and issue an HTTP-only session cookie.
-- `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes require exactly 8 characters.
+- `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes allow 8–64 characters without requiring a particular mix of letters, numbers, or symbols.
 - `GET /api/auth/me` — return the current authenticated account.
 - `POST /api/auth/logout` — revoke the current session.
 - `POST /api/profile-image` — authenticated multipart upload using the `image` field; JPG, PNG, and WebP files up to 5 MB are decoded, resized, and stored as WebP. Musician images update `musician_profiles`; other account images update `users`.
