@@ -47,7 +47,7 @@ export default function MusicianProfilePage() {
         ) : musician ? (
           <article className="mt-8 overflow-hidden rounded-3xl border border-[#303642] bg-[#1B1F29]">
             <div className="grid min-h-64 place-items-center bg-[#111827] sm:min-h-80">
-              {getAssetUrl(musician.profile_image_url) ? <img src={getAssetUrl(musician.profile_image_url) ?? undefined} alt={`${musician.stage_name} profile`} className="h-full max-h-[28rem] w-full object-cover" /> : <Music2 size={64} className="text-blue-400/70" />}
+              {getAssetUrl(musician.profile_image_url) ? <img src={getAssetUrl(musician.profile_image_url) ?? undefined} alt={`${musician.stage_name} profile`} className="max-h-[28rem] w-full object-contain" /> : <Music2 size={64} className="text-blue-400/70" />}
             </div>
             <div className="p-6 sm:p-10">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Musician profile</p>
