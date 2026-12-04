@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, Menu, UserRound, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
@@ -29,10 +29,34 @@ function SiteNavigation() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [eventsOpen, setEventsOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [navVisible, setNavVisible] = useState(true)
   const [logoutError, setLogoutError] = useState('')
+  const lastScrollY = useRef(0)
   const { user, loading, logout } = useAuth()
   const navigate = useNavigate()
   const avatarUrl = getAssetUrl(user?.profileImageUrl)
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+      const scrollDifference = currentScrollY - lastScrollY.current
+
+      if (currentScrollY <= 0 || menuOpen || eventsOpen || accountOpen || scrollDifference < -4) {
+        setNavVisible(true)
+      } else if (scrollDifference > 4) {
+        setNavVisible(false)
+      }
+
+      if (Math.abs(scrollDifference) > 4) {
+        lastScrollY.current = currentScrollY
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [menuOpen, eventsOpen, accountOpen])
 
   const closeMenu = () => {
     setMenuOpen(false)
@@ -71,7 +95,10 @@ function SiteNavigation() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#111827] text-white">
+    <header
+      onFocusCapture={() => setNavVisible(true)}
+      className={`sticky top-0 z-50 border-b border-white/10 bg-[#111827] text-white transition-transform duration-300 ease-in-out motion-reduce:transition-none ${navVisible ? 'translate-y-0' : '-translate-y-full'}`}
+    >
       <nav
         aria-label="Main navigation"
         className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8 lg:px-10"
