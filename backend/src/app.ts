@@ -60,7 +60,13 @@ app.use('/api/auth', authRouter)
 app.use('/api/bookings', requireAuth, bookingsRouter)
 app.use('/api/notifications', requireAuth, notificationsRouter)
 app.use('/api/profile-image', requireAuth, profileImageRouter)
-app.use('/api/musicians', requireAuth, musiciansRouter)
+app.use('/api/musicians', (req, res, next) => {
+  if (req.method === 'GET' && req.path === '/featured') {
+    next()
+    return
+  }
+  requireAuth(req, res, next)
+}, musiciansRouter)
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter)
 
 app.use((_req, res) => {

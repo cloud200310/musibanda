@@ -160,6 +160,26 @@ router.get('/', async (req, res, next) => {
   }
 })
 
+router.get('/featured', async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
+              p.province_code, p.city_municipality_code, p.starting_price,
+              p.event_types, p.profile_image_url
+       FROM users u
+       JOIN musician_profiles p ON p.user_id = u.id
+       WHERE u.role = 'musician' AND u.is_active = TRUE
+         ${completeProfilePredicate}
+       ORDER BY p.stage_name ASC
+       LIMIT 12`,
+    )
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ musicians: result.rows })
+  } catch (error) {
+    next(error)
+  }
+})
+
 router.get('/me/profile', async (req, res, next) => {
   if (!isMusician(req.user)) {
     res.status(403).json({ message: 'A musician account is required.' })

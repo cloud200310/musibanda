@@ -20,7 +20,6 @@ import {
 } from 'lucide-react'
 import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import SearchableMultiSelect from '../../components/SearchableMultiSelect'
-import { useAuth } from '../../auth/useAuth'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import { eventCategories, getBrowseMusiciansUrl } from '../../lib/events'
 import { emptyPhilippineLocation, type PhilippineLocationSelection } from '../../lib/philippineLocations'
@@ -71,32 +70,26 @@ function Home() {
   const [selectedGenres, setSelectedGenres] = useState<string[]>([])
   const [eventType, setEventType] = useState('')
   const [featuredResult, setFeaturedResult] = useState<{
-    userId: string
     musicians: MusicianProfile[]
     error?: string
   } | null>(null)
   const featuredCarouselRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { user, loading: authLoading } = useAuth()
-  const featuredLoading = authLoading || Boolean(user && featuredResult?.userId !== user.id)
-  const featuredMusicians = user && featuredResult?.userId === user.id ? featuredResult.musicians : []
-  const featuredError = user && featuredResult?.userId === user.id ? featuredResult.error : undefined
+  const featuredLoading = featuredResult === null
+  const featuredMusicians = featuredResult?.musicians ?? []
+  const featuredError = featuredResult?.error
 
   useEffect(() => {
-    if (authLoading) return
-    if (!user) return
-
     let active = true
-    apiRequest<{ musicians: MusicianProfile[] }>('/musicians')
+    apiRequest<{ musicians: MusicianProfile[] }>('/musicians/featured')
       .then(({ musicians }) => {
         if (active) {
-          setFeaturedResult({ userId: user.id, musicians: musicians.slice(0, 12) })
+          setFeaturedResult({ musicians })
         }
       })
       .catch((error: unknown) => {
         if (active) {
           setFeaturedResult({
-            userId: user.id,
             musicians: [],
             error: error instanceof Error ? error.message : 'Could not load featured musicians.',
           })
@@ -106,7 +99,7 @@ function Home() {
     return () => {
       active = false
     }
-  }, [authLoading, user])
+  }, [])
 
   const searchMusicians = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -319,17 +312,10 @@ function Home() {
             </div>
           </div>
 
-          {authLoading || featuredLoading ? (
+          {featuredLoading ? (
             <p role="status" className="mt-8 rounded-2xl border border-[#303642] bg-[#1B1F29] px-6 py-10 text-center text-sm text-slate-400">
               Loading featured musicians…
             </p>
-          ) : !user ? (
-            <div className="mt-8 rounded-2xl border border-[#303642] bg-[#1B1F29] px-6 py-10 text-center">
-              <p className="text-sm text-slate-300">Sign in to discover musician profiles from the Musibanda community.</p>
-              <Link to="/login" state={{ from: '/' }} className="mt-4 inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-500">
-                Sign in
-              </Link>
-            </div>
           ) : featuredError ? (
             <p role="alert" className="mt-8 rounded-2xl border border-rose-900 bg-rose-950/40 px-6 py-5 text-sm text-rose-200">
               {featuredError}
