@@ -7,6 +7,32 @@ const router = Router()
 const regionCodeSchema = z.string().regex(/^\d{2}0{7}$/)
 const provinceCodeSchema = z.string().regex(/^\d{4}0{5}$/)
 const cityMunicipalityCodeSchema = z.string().regex(/^\d{7}00$/)
+function getYouTubeVideoId(value: string): string | null {
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol)) return null
+
+    let videoId: string | null = null
+    if (url.hostname === 'youtu.be') {
+      videoId = url.pathname.split('/').filter(Boolean)[0] ?? null
+    } else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(url.hostname)) {
+      videoId = url.pathname === '/watch'
+        ? url.searchParams.get('v')
+        : url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1] ?? null
+    }
+
+    return videoId !== null && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null
+  } catch {
+    return null
+  }
+}
+
+const youtubeVideoUrlSchema = z.string().trim().max(2048).url()
+  .refine((value) => getYouTubeVideoId(value) !== null, 'Enter a valid YouTube video link.')
+  .transform((value) => {
+    const videoId = getYouTubeVideoId(value)
+    return videoId ? `https://www.youtube.com/watch?v=${videoId}` : value
+  })
 export const searchSchema = z.object({
   search: z.string().trim().max(120).optional().default(''),
   event: z.string().trim().max(80).optional(),
@@ -57,6 +83,7 @@ export const profileSchema = z.object({
   cityMunicipalityCode: cityMunicipalityCodeSchema.nullable().optional().default(null),
   startingPrice: z.number().finite().min(0).max(100000000).nullable(),
   eventTypes: z.array(z.string().trim().min(1).max(80)).max(25).refine(uniqueValues, 'Choose each event type only once.'),
+  youtubeVideoUrl: youtubeVideoUrlSchema.nullable().optional().default(null),
 }).superRefine((profile, context) => {
   if (profile.provinceCode && !profile.regionCode) {
     context.addIssue({ code: 'custom', path: ['regionCode'], message: 'Select a region for this province.' })
@@ -117,7 +144,7 @@ router.get('/', async (req, res, next) => {
     const result = await pool.query(
       `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
               p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url
+              p.event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.id
        WHERE u.role = 'musician' AND u.is_active = TRUE
@@ -165,7 +192,7 @@ router.get('/featured', async (_req, res, next) => {
     const result = await pool.query(
       `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
               p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url
+              p.event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.id
        WHERE u.role = 'musician' AND u.is_active = TRUE
@@ -203,19 +230,20 @@ router.patch('/me/profile', async (req, res, next) => {
     const result = await pool.query(
       `INSERT INTO musician_profiles (
          user_id, stage_name, bio, genres, city, region_code, province_code,
-         city_municipality_code, starting_price, event_types, updated_at
+         city_municipality_code, starting_price, event_types, youtube_video_url, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
        ON CONFLICT (user_id) DO UPDATE
        SET stage_name = EXCLUDED.stage_name, bio = EXCLUDED.bio,
            genres = EXCLUDED.genres, city = EXCLUDED.city,
            region_code = EXCLUDED.region_code, province_code = EXCLUDED.province_code,
            city_municipality_code = EXCLUDED.city_municipality_code,
            starting_price = EXCLUDED.starting_price, event_types = EXCLUDED.event_types,
+           youtube_video_url = EXCLUDED.youtube_video_url,
            updated_at = NOW()
        RETURNING user_id AS id, stage_name, bio, genres, city, region_code,
                  province_code, city_municipality_code, starting_price,
-                 event_types, profile_image_url`,
+                 event_types, profile_image_url, youtube_video_url`,
       [
         req.user.id,
         profile.stageName,
@@ -227,6 +255,7 @@ router.patch('/me/profile', async (req, res, next) => {
         profile.cityMunicipalityCode,
         profile.startingPrice,
         profile.eventTypes,
+        profile.youtubeVideoUrl,
       ],
     )
     if (!result.rows[0]) {
@@ -259,7 +288,7 @@ async function sendMusicianProfile(
     const result = await pool.query(
       `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
               p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url
+              p.event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.id
        WHERE u.id = $1 AND u.role = 'musician' AND u.is_active = TRUE

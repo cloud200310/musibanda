@@ -39,4 +39,5 @@ export type MusicianProfile = {
   starting_price: string | null
   event_types: string[]
   profile_image_url: string | null
+  youtube_video_url: string | null
 }

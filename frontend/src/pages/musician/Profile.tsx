@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Play } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import ProfileImageUpload from '../../components/ProfileImageUpload'
@@ -16,6 +17,7 @@ type ProfileForm = {
   provinceCode: string
   cityMunicipalityCode: string
   startingPrice: string
+  youtubeVideoUrl: string
   eventTypes: string[]
   profileImageUrl: string
 }
@@ -29,6 +31,7 @@ const emptyProfile: ProfileForm = {
   provinceCode: '',
   cityMunicipalityCode: '',
   startingPrice: '',
+  youtubeVideoUrl: '',
   eventTypes: [],
   profileImageUrl: '',
 }
@@ -43,6 +46,7 @@ function toProfileForm(profile: MusicianProfile): ProfileForm {
     provinceCode: profile.province_code ?? '',
     cityMunicipalityCode: profile.city_municipality_code ?? '',
     startingPrice: profile.starting_price ?? '',
+    youtubeVideoUrl: profile.youtube_video_url ?? '',
     eventTypes: profile.event_types,
     profileImageUrl: profile.profile_image_url ?? '',
   }
@@ -106,6 +110,7 @@ export default function MusicianProfileEditor() {
           cityMunicipalityCode: form.cityMunicipalityCode || null,
           startingPrice: form.startingPrice === '' ? null : Number(form.startingPrice),
           eventTypes: form.eventTypes,
+          youtubeVideoUrl: form.youtubeVideoUrl.trim() || null,
         },
       })
       let savedProfile = result.musician
@@ -189,6 +194,28 @@ export default function MusicianProfileEditor() {
           <label className="block text-sm font-semibold text-slate-200">Short biography
             <textarea maxLength={2000} rows={4} value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} placeholder="Tell customers about your sound and experience." className="mt-2 w-full resize-y rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm leading-6 text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
           </label>
+          <section className="rounded-2xl border border-[#303642] bg-[#111827]/70 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-300">
+                <Play size={20} fill="currentColor" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-white">Let customers hear you perform</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-400">Add a YouTube video of a song or live performance. It will appear on your public profile below the booking button.</p>
+              </div>
+            </div>
+            <label className="mt-5 block text-sm font-semibold text-slate-200">YouTube video link <span className="font-normal text-slate-500">(optional)</span>
+              <input
+                type="url"
+                maxLength={2048}
+                value={form.youtubeVideoUrl}
+                onChange={(event) => setForm({ ...form, youtubeVideoUrl: event.target.value })}
+                placeholder="https://youtu.be/your-video-id"
+                className="mt-2 w-full rounded-xl border border-[#303642] bg-[#0B0D12] px-4 py-3 text-sm text-white outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
+              />
+            </label>
+            <p className="mt-2 text-xs leading-5 text-slate-500">Use a YouTube video, Shorts, or live link. Make sure the video is public or unlisted so customers can watch it.</p>
+          </section>
           <fieldset>
             <legend className="text-sm font-semibold text-slate-200">Music genres</legend>
             <div className="mt-3 flex flex-wrap gap-2">

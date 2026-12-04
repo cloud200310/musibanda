@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, MapPin, Music2 } from 'lucide-react'
+import { ArrowLeft, MapPin, Music2, Play } from 'lucide-react'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import type { MusicianProfile } from '../../lib/musicians'
+import { getYouTubeEmbedUrl } from '../../lib/youtube'
 
 const pesoFormatter = new Intl.NumberFormat('en-PH', {
   style: 'currency',
@@ -63,6 +64,30 @@ export default function MusicianProfilePage() {
                 </div>
                 <Link to={`/musicians/${musician.id}/book`} className="rounded-xl bg-blue-600 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-blue-500">Book Now</Link>
               </div>
+              {getYouTubeEmbedUrl(musician.youtube_video_url) && (
+                <section className="mt-8 overflow-hidden rounded-2xl border border-[#303642] bg-[#111827]" aria-labelledby="performance-video-title">
+                  <div className="flex items-center gap-3 border-b border-[#303642] px-5 py-4 sm:px-6">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-red-500/10 text-red-300">
+                      <Play size={20} fill="currentColor" />
+                    </span>
+                    <div>
+                      <h2 id="performance-video-title" className="font-semibold text-white">Watch a performance</h2>
+                      <p className="mt-0.5 text-xs text-slate-400">A taste of {musician.stage_name} live</p>
+                    </div>
+                  </div>
+                  <div className="aspect-video bg-black">
+                    <iframe
+                      className="h-full w-full"
+                      src={getYouTubeEmbedUrl(musician.youtube_video_url) ?? undefined}
+                      title={`${musician.stage_name} performance video`}
+                      loading="lazy"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                </section>
+              )}
             </div>
           </article>
         ) : null}

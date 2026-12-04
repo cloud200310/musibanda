@@ -69,6 +69,33 @@ test('musician profile price accepts numeric values and rejects strings or negat
   assert.equal(profileSchema.safeParse({ ...profile, startingPrice: -1 }).success, false)
 })
 
+test('musician profiles accept and normalize YouTube video links only', () => {
+  const profile = {
+    stageName: 'Test band',
+    bio: 'A test profile',
+    genres: ['Jazz'],
+    city: 'Adams',
+    eventTypes: [],
+    startingPrice: null,
+  }
+  const shortLink = profileSchema.safeParse({
+    ...profile,
+    youtubeVideoUrl: 'https://youtu.be/AbCdEf12345?t=45',
+  })
+  assert.equal(shortLink.success, true)
+  if (shortLink.success) {
+    assert.equal(shortLink.data.youtubeVideoUrl, 'https://www.youtube.com/watch?v=AbCdEf12345')
+  }
+  assert.equal(profileSchema.safeParse({
+    ...profile,
+    youtubeVideoUrl: 'https://youtube.com.evil.example/watch?v=AbCdEf12345',
+  }).success, false)
+  assert.equal(profileSchema.safeParse({
+    ...profile,
+    youtubeVideoUrl: 'https://youtube.com/watch?v=not-a-valid-id',
+  }).success, false)
+})
+
 test('private APIs reject unauthenticated requests', async (context) => {
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
