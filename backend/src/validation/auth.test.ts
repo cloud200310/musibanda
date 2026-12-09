@@ -53,9 +53,11 @@ test('password changes use the same 8 to 64 character rule as registration', () 
   }).success, false)
 })
 
-test('administrator passwords keep their separate complexity requirement', () => {
+test('administrator passwords use the same 8 to 64 character rule as users', () => {
   assert.equal(administratorPasswordSchema.safeParse('AdminPassword123').success, true)
-  assert.equal(administratorPasswordSchema.safeParse('simplepassword').success, false)
+  assert.equal(administratorPasswordSchema.safeParse('12345678').success, true)
+  assert.equal(administratorPasswordSchema.safeParse('short7').success, false)
+  assert.equal(administratorPasswordSchema.safeParse('x'.repeat(65)).success, false)
 })
 
 test('login validates an email and requires a password', () => {

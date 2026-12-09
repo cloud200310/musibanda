@@ -69,13 +69,13 @@ PowerShell:
 
 ```powershell
 $env:ADMIN_NAME = "Musibanda Administrator"
-$env:ADMIN_EMAIL = "admin@example.com"
+$env:ADMIN_EMAIL = "admin@gmail.com"
 $env:ADMIN_PHONE = "+639171234567"
 $env:ADMIN_PASSWORD = Read-Host "Administrator password"
 npm run admin:create
 ```
 
-The command requires 12–64 characters with uppercase, lowercase, and numeric characters, hashes the password with bcrypt, and inserts an administrator account. It does not contain a default password.
+The command requires 8–64 characters, matching customer and musician passwords, hashes the password with bcrypt, and inserts an administrator account. Enter `12345678` at the password prompt if using the requested demo credentials. The password is not stored in the repository.
 
 ## API routes
 

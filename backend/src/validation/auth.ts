@@ -5,13 +5,7 @@ export const passwordSchema = z
   .min(8, 'Password must be at least 8 characters.')
   .max(64, 'Password must be no more than 64 characters.')
 
-export const administratorPasswordSchema = z
-  .string()
-  .min(12, 'Administrator password must be at least 12 characters.')
-  .max(64, 'Administrator password must be no more than 64 characters.')
-  .regex(/[a-z]/, 'Administrator password must include a lowercase letter.')
-  .regex(/[A-Z]/, 'Administrator password must include an uppercase letter.')
-  .regex(/[0-9]/, 'Administrator password must include a number.')
+export const administratorPasswordSchema = passwordSchema
 
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
