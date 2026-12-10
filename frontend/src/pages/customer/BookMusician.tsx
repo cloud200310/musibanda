@@ -185,8 +185,8 @@ export default function BookMusician() {
               </label>
 
               <label className={labelClass}>
-                Event Details / Notes
-                <textarea required minLength={2} maxLength={2000} rows={4} value={form.eventDetails} onChange={(event) => updateForm('eventDetails', event.target.value)} className={inputClass} placeholder="Add the event name, preferred songs, and any special instructions." />
+                Event Details / Notes <span className="font-normal text-slate-400">(optional)</span>
+                <textarea maxLength={2000} rows={4} value={form.eventDetails} onChange={(event) => updateForm('eventDetails', event.target.value)} className={inputClass} placeholder="Add the event name, preferred songs, or any special instructions." />
               </label>
 
               <button type="submit" disabled={submitting || fee <= 0} className="w-full rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">

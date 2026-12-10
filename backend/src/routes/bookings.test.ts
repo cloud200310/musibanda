@@ -67,15 +67,20 @@ test('compact booking requests derive legacy database fields with safe defaults'
   assert.equal(parsed.data.eventDescription, compactBookingRequest.eventDetails)
 })
 
-test('compact booking requests require both an event location and event details', () => {
+test('compact booking requests require a location but allow empty event notes', () => {
   assert.equal(bookingRequestSchema.safeParse({
     ...compactBookingRequest,
     eventLocation: '',
   }).success, false)
-  assert.equal(bookingRequestSchema.safeParse({
+  const parsed = bookingRequestSchema.safeParse({
     ...compactBookingRequest,
     eventDetails: '',
-  }).success, false)
+  })
+  assert.equal(parsed.success, true)
+  if (parsed.success) {
+    assert.equal(parsed.data.eventDescription, '')
+    assert.equal(parsed.data.eventName, 'Other booking')
+  }
 })
 
 test('legacy booking requests with separate location fields remain compatible', () => {

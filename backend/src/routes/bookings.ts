@@ -15,7 +15,7 @@ const mapUrlSchema = z.union([
 export const bookingRequestSchema = z.object({
   musicianId: z.string().uuid(),
   eventName: z.string().trim().min(2).max(120).optional(),
-  eventDetails: z.string().trim().min(2).max(2000).optional(),
+  eventDetails: z.string().trim().max(2000).optional(),
   eventLocation: z.string().trim().min(5).max(500).optional(),
   eventType: z.enum(eventTypes).optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -34,9 +34,6 @@ export const bookingRequestSchema = z.object({
 }).superRefine((input, context) => {
   if (!input.eventLocation && !input.venueAddress) {
     context.addIssue({ code: 'custom', path: ['eventLocation'], message: 'Enter the event location.' })
-  }
-  if (!input.eventName && !input.eventDetails?.trim() && !input.eventDescription?.trim()) {
-    context.addIssue({ code: 'custom', path: ['eventDetails'], message: 'Enter event details or notes.' })
   }
 }).transform((input) => {
   const eventLocation = input.eventLocation ?? [input.venueAddress, input.city, input.province].filter(Boolean).join(', ')
