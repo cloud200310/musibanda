@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, CalendarDays, CircleDollarSign, Clock3, Music2, Users } from 'lucide-react'
+import { Activity, CalendarDays, Clock3, Music2, Users } from 'lucide-react'
 import { apiRequest } from '../../lib/api'
 import { EmptyState, LoadingState, PageTitle, StatusBadge } from '../../components/admin/AdminUI'
 import { formatDate } from '../../components/admin/formatDate'
@@ -11,7 +11,6 @@ type DashboardData = {
     customers: number
     bookings: number
     pendingBookings: number
-    paymentRecords: number
   }
   bookingStatuses: { status: string; count: number }[]
   recentBookings: { id: string; event_date: string; event_type: string; status: string; amount: string; customer_name: string; musician_name: string }[]
@@ -24,7 +23,6 @@ const cards = [
   { key: 'customers', label: 'Customers', icon: Users },
   { key: 'bookings', label: 'Total bookings', icon: CalendarDays },
   { key: 'pendingBookings', label: 'Pending bookings', icon: Clock3 },
-  { key: 'paymentRecords', label: 'Payment records', icon: CircleDollarSign },
 ] as const
 
 export default function Dashboard() {
@@ -41,7 +39,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageTitle title="Dashboard" description="A live overview of your Musibanda platform." />
+      <PageTitle title="Dashboard" description="Manage booking requests and scheduling. Customers and musicians arrange and settle payments directly with each other outside Musibanda." />
       {error && <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
       {loading ? <LoadingState /> : data ? (
         <>

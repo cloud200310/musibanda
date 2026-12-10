@@ -122,7 +122,6 @@ test('private APIs reject unauthenticated requests', async (context) => {
     ['/api/bookings', 'POST'],
     ['/api/bookings/00000000-0000-4000-8000-000000000000/status', 'PATCH'],
     ['/api/bookings/00000000-0000-4000-8000-000000000000/cancel', 'PATCH'],
-    ['/api/bookings/00000000-0000-4000-8000-000000000000/payments', 'POST'],
   ]) {
     const response = await fetch(`${origin}${path}`, { method })
     assert.equal(response.status, 401)

@@ -5,7 +5,6 @@ import { apiRequest } from '../../lib/api'
 import {
   bookingStatusStyles,
   formatBookingDate,
-  getPaidTotal,
   pesoFormatter,
   type Booking,
 } from '../../lib/bookings'
@@ -52,7 +51,7 @@ export default function MusicianBookings() {
         body: { action },
       })
       setNotice(action === 'accept'
-        ? 'Booking accepted. The customer can now submit the deposit reference.'
+        ? 'Booking confirmed. Arrange and settle payment directly with the customer outside Musibanda.'
         : action === 'reject'
           ? 'Booking request declined.'
           : 'Performance marked completed.')
@@ -128,27 +127,16 @@ export default function MusicianBookings() {
                       {booking.venue_instructions && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-400">Instructions: {booking.venue_instructions}</p>}
                     </div>
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4 sm:col-span-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Booking amount</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-200">{pesoFormatter.format(Number(booking.amount) + Number(booking.additional_charges))}</p>
-                      <p className="mt-1 text-xs text-slate-400">Verified payments: {pesoFormatter.format(getPaidTotal(booking))}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Performance fee reference</p>
+                      <p className="mt-2 text-sm font-semibold text-slate-200">{pesoFormatter.format(Number(booking.amount))}</p>
                     </div>
                   </section>
                 </div>
 
                 {booking.event_description && <p className="mt-4 rounded-xl border border-[#303642] bg-[#111827] p-4 text-sm leading-6 text-slate-300"><span className="font-semibold text-slate-200">Event details: </span>{booking.event_description}</p>}
                 <section className="mt-4 rounded-xl border border-[#303642] bg-[#111827] p-4">
-                  <h3 className="text-sm font-bold text-white">Payment activity</h3>
-                  {booking.payment_history.length ? (
-                    <ul className="mt-3 space-y-2">
-                      {booking.payment_history.map((payment) => (
-                        <li key={payment.id} className="flex flex-wrap justify-between gap-2 text-sm">
-                          <span className="text-slate-300">{payment.payment_type} · {pesoFormatter.format(Number(payment.amount))} · {payment.payment_method || 'Method not selected'} · {payment.reference || 'Waiting for customer reference'}</span>
-                          <span className={payment.status === 'paid' ? 'font-semibold text-emerald-200' : 'font-semibold text-amber-200'}>{payment.status === 'paid' ? 'Verified' : payment.status === 'pending' ? 'Pending verification' : payment.status}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="mt-2 text-sm text-slate-400">No payment activity yet.</p>}
-                  <p className="mt-3 text-xs text-slate-500">Payment records are read-only for musicians. Only administrators can verify submitted references.</p>
+                  <h3 className="text-sm font-bold text-white">Payment arrangements</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-400">Payment is arranged and settled directly between you and the customer outside Musibanda. Agree on a method such as cash, e-wallet, or bank transfer directly with them.</p>
                 </section>
 
                 {booking.status === 'pending' && (

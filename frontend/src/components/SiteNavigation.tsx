@@ -79,7 +79,6 @@ function SiteNavigation() {
       : [
           { label: 'My Profile', href: '/account/profile' },
           { label: 'My Bookings', href: '/customer/bookings' },
-          { label: 'My Payments', href: '/customer/payments' },
           { label: 'Account Settings', href: '/account/settings' },
         ]
 

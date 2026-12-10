@@ -6,7 +6,6 @@ import { pool } from '../db/pool.js'
 import { notifyBookingAdmins, notifyBookingUser } from '../services/bookingNotifications.js'
 
 const router = Router()
-const paymentMethods = ['gcash', 'maya', 'bank_transfer'] as const
 const eventTypes = ['Wedding', 'Birthday', 'Anniversary', 'Concert', 'Private Party', 'Corporate Event', 'Graduation', 'Other'] as const
 const mapUrlSchema = z.union([
   z.literal(''),
@@ -32,19 +31,24 @@ export const bookingRequestSchema = z.object({
   venueInstructions: z.string().trim().max(1000).optional().default(''),
 })
 
-export const paymentSubmissionSchema = z.object({
-  paymentType: z.enum(['deposit', 'balance']),
-  paymentMethod: z.enum(paymentMethods),
-  reference: z.string().trim().min(3).max(120),
-}).strict()
-
 const bookingActionSchema = z.object({
   action: z.enum(['accept', 'reject', 'complete']),
 })
 
+type BookingAction = z.infer<typeof bookingActionSchema>['action']
+type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'rejected' | 'cancelled'
+
+export function getBookingStatusTransition(status: string, action: BookingAction): BookingStatus | null {
+  if (status === 'pending') {
+    if (action === 'accept') return 'confirmed'
+    if (action === 'reject') return 'rejected'
+  }
+  if (status === 'confirmed' && action === 'complete') return 'completed'
+  return null
+}
+
 const bookingIdSchema = z.string().uuid()
-const depositRate = 0.3
-const overlapStatuses = ['accepted', 'awaiting_payment', 'confirmed']
+const overlapStatuses = ['confirmed']
 
 async function respondAfterRollback(
   client: PoolClient,
@@ -124,7 +128,6 @@ router.post('/', async (req, res, next) => {
     }
 
     const amount = performanceFee
-    const depositAmount = Math.max(0.01, Math.round(amount * depositRate * 100) / 100)
     const bookingId = randomUUID()
     const location = `${input.venueAddress}, ${input.city}, ${input.province}`
     const result = await client.query(
@@ -133,13 +136,13 @@ router.post('/', async (req, res, next) => {
          status, amount, event_name, event_duration_minutes, guest_count,
          event_description, venue_name, venue_address, city, province,
          postal_code, map_url, venue_type, venue_instructions,
-         additional_charges, deposit_amount
+         additional_charges
        )
        VALUES (
          $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12,
-         $13, $14, $15, $16, $17, $18, $19, $20, 0, $21
+         $13, $14, $15, $16, $17, $18, $19, $20, 0
        )
-       RETURNING id, event_date, event_type, status, amount, additional_charges, deposit_amount`,
+       RETURNING id, event_date, event_type, status, amount, additional_charges`,
       [
         bookingId,
         req.user.id,
@@ -161,7 +164,6 @@ router.post('/', async (req, res, next) => {
         input.mapUrl,
         input.venueType,
         input.venueInstructions,
-        depositAmount,
       ],
     )
     await notifyBookingUser(
@@ -200,19 +202,9 @@ router.get('/mine', async (req, res, next) => {
     const result = req.user.role === 'musician'
       ? await pool.query(
           `SELECT b.*, customer.full_name AS customer_name,
-                  customer.email AS customer_email, customer.phone AS customer_phone,
-                  COALESCE(payments.history, '[]'::json) AS payment_history
+                  customer.email AS customer_email, customer.phone AS customer_phone
            FROM bookings b
            JOIN users customer ON customer.id = b.customer_id
-           LEFT JOIN LATERAL (
-             SELECT json_agg(json_build_object(
-               'id', p.id, 'amount', p.amount, 'currency', p.currency,
-               'status', p.status, 'payment_type', p.payment_type,
-               'payment_method', p.payment_method, 'reference', p.reference,
-               'created_at', p.created_at, 'verified_at', p.verified_at
-             ) ORDER BY p.created_at DESC) AS history
-             FROM payments p WHERE p.booking_id = b.id
-           ) payments ON TRUE
            WHERE b.musician_id = $1
            ORDER BY b.created_at DESC LIMIT 100`,
           [req.user.id],
@@ -221,20 +213,10 @@ router.get('/mine', async (req, res, next) => {
           `SELECT b.*, musician_profile.stage_name AS musician_name,
                   musician_profile.genres AS musician_genres,
                   musician_profile.city AS musician_city,
-                  musician_profile.profile_image_url AS musician_profile_image_url,
-                  COALESCE(payments.history, '[]'::json) AS payment_history
+                  musician_profile.profile_image_url AS musician_profile_image_url
            FROM bookings b
            JOIN users musician ON musician.id = b.musician_id
            LEFT JOIN musician_profiles musician_profile ON musician_profile.user_id = musician.id
-           LEFT JOIN LATERAL (
-             SELECT json_agg(json_build_object(
-               'id', p.id, 'amount', p.amount, 'currency', p.currency,
-               'status', p.status, 'payment_type', p.payment_type,
-               'payment_method', p.payment_method, 'reference', p.reference,
-               'created_at', p.created_at, 'verified_at', p.verified_at
-             ) ORDER BY p.created_at DESC) AS history
-             FROM payments p WHERE p.booking_id = b.id
-           ) payments ON TRUE
            WHERE b.customer_id = $1
            ORDER BY b.created_at DESC LIMIT 100`,
           [req.user.id],
@@ -278,17 +260,16 @@ router.patch('/:id/status', async (req, res, next) => {
       return
     }
 
+
     const action = parsed.data.action
-    if (action === 'accept' && booking.status !== 'pending') {
-      await respondAfterRollback(client, res, 409, 'Only pending booking requests can be accepted.')
-      return
-    }
-    if (action === 'reject' && booking.status !== 'pending') {
-      await respondAfterRollback(client, res, 409, 'Only pending booking requests can be rejected.')
-      return
-    }
-    if (action === 'complete' && booking.status !== 'confirmed') {
-      await respondAfterRollback(client, res, 409, 'Only confirmed bookings can be completed.')
+    const nextStatus = getBookingStatusTransition(booking.status, action)
+    if (!nextStatus) {
+      const message = action === 'complete'
+        ? 'Only confirmed bookings can be completed.'
+        : action === 'accept'
+          ? 'Only pending booking requests can be accepted.'
+          : 'Only pending booking requests can be rejected.'
+      await respondAfterRollback(client, res, 409, message)
       return
     }
     if (action === 'complete') {
@@ -309,27 +290,18 @@ router.patch('/:id/status', async (req, res, next) => {
         [req.user.id, id.data, overlapStatuses, booking.event_date, booking.event_duration_minutes],
       )
       if (overlap.rows[0]) {
-        await respondAfterRollback(client, res, 409, 'You already have an accepted or confirmed booking during that time.')
+        await respondAfterRollback(client, res, 409, 'You already have a confirmed booking during that time.')
         return
       }
     }
 
-    const nextStatus = action === 'accept' ? 'accepted' : action === 'reject' ? 'rejected' : 'completed'
     await client.query(
       'UPDATE bookings SET status = $2, updated_at = NOW() WHERE id = $1',
       [id.data, nextStatus],
     )
-    if (action === 'accept') {
-      const deposit = await client.query('SELECT deposit_amount FROM bookings WHERE id = $1', [id.data])
-      await client.query(
-        `INSERT INTO payments (id, booking_id, amount, payment_type)
-         VALUES ($1, $2, $3, 'deposit')`,
-        [randomUUID(), id.data, deposit.rows[0].deposit_amount],
-      )
-    }
 
     const notification = action === 'accept'
-      ? ['booking-accepted', 'Booking accepted', 'Your booking was accepted. Submit the deposit shown in My Bookings to continue.']
+      ? ['booking-confirmed', 'Booking confirmed', 'Your booking is confirmed. Arrange and settle payment directly with the musician outside Musibanda.']
       : action === 'reject'
         ? ['booking-rejected', 'Booking declined', 'The musician declined your booking request.']
         : ['booking-completed', 'Performance completed', 'Your musician marked the performance as completed.']
@@ -337,124 +309,6 @@ router.patch('/:id/status', async (req, res, next) => {
     await client.query('COMMIT')
     res.setHeader('Cache-Control', 'no-store')
     res.json({ booking: { id: id.data, status: nextStatus } })
-  } catch (error) {
-    await client.query('ROLLBACK')
-    next(error)
-  } finally {
-    client.release()
-  }
-})
-
-router.post('/:id/payments', async (req, res, next) => {
-  if (req.user?.role !== 'customer') {
-    res.status(403).json({ message: 'A customer account is required.' })
-    return
-  }
-  const id = bookingIdSchema.safeParse(req.params.id)
-  const parsed = paymentSubmissionSchema.safeParse(req.body)
-  if (!id.success || !parsed.success) {
-    res.status(400).json({ message: 'Choose a payment method and enter a valid transaction reference.' })
-    return
-  }
-
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    const result = await client.query(
-      `SELECT id, customer_id, musician_id, status, amount, deposit_amount, additional_charges
-       FROM bookings WHERE id = $1 AND customer_id = $2 FOR UPDATE`,
-      [id.data, req.user.id],
-    )
-    const booking = result.rows[0]
-    if (!booking) {
-      await respondAfterRollback(client, res, 404, 'Booking not found.')
-      return
-    }
-    const { paymentType } = parsed.data
-    if (paymentType === 'deposit' && !['accepted', 'awaiting_payment'].includes(booking.status)) {
-      await respondAfterRollback(client, res, 409, 'A deposit can only be submitted after the musician accepts the request.')
-      return
-    }
-    if (paymentType === 'balance' && booking.status !== 'confirmed') {
-      await respondAfterRollback(client, res, 409, 'The remaining balance is available after the deposit has been verified.')
-      return
-    }
-
-    const paidResult = await client.query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS paid
-       FROM payments
-       WHERE booking_id = $1 AND status = 'paid'
-         AND ($2::text = 'balance' OR payment_type = 'deposit')`,
-      [id.data, paymentType],
-    )
-    const due = paymentType === 'deposit'
-      ? Number(booking.deposit_amount) - Number(paidResult.rows[0].paid)
-      : Number(booking.amount) + Number(booking.additional_charges) - Number(paidResult.rows[0].paid)
-    if (!Number.isFinite(due) || due <= 0) {
-      await respondAfterRollback(client, res, 409, 'There is no outstanding amount for this payment.')
-      return
-    }
-
-    const pending = await client.query(
-      `SELECT id, reference FROM payments
-       WHERE booking_id = $1 AND payment_type = $2 AND status = 'pending'
-       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-      [id.data, paymentType],
-    )
-    if (pending.rows[0]?.reference) {
-      await respondAfterRollback(client, res, 409, 'This payment reference is already awaiting verification.')
-      return
-    }
-    const paymentId = pending.rows[0]?.id ?? randomUUID()
-    if (pending.rows[0]) {
-      await client.query(
-        `UPDATE payments
-         SET amount = $2, payment_method = $3, reference = $4, updated_at = NOW()
-         WHERE id = $1`,
-        [paymentId, due, parsed.data.paymentMethod, parsed.data.reference],
-      )
-    } else {
-      await client.query(
-        `INSERT INTO payments (id, booking_id, amount, payment_type, payment_method, reference)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [paymentId, id.data, due, paymentType, parsed.data.paymentMethod, parsed.data.reference],
-      )
-    }
-    if (paymentType === 'deposit') {
-      await client.query(
-        `UPDATE bookings SET status = 'awaiting_payment', updated_at = NOW() WHERE id = $1`,
-        [id.data],
-      )
-    }
-    await notifyBookingUser(
-      client,
-      booking.musician_id,
-      id.data,
-      `payment-submitted-${paymentId}`,
-      'Payment submitted for verification',
-      `A customer submitted a ${paymentType} payment reference for this booking.`,
-    )
-    await notifyBookingAdmins(
-      client,
-      id.data,
-      `payment-submitted-admin-${paymentId}`,
-      'Payment reference needs review',
-      `A ${paymentType} payment reference was submitted for verification.`,
-    )
-    await client.query('COMMIT')
-    res.setHeader('Cache-Control', 'no-store')
-    res.status(201).json({
-      payment: {
-        id: paymentId,
-        amount: due,
-        currency: 'PHP',
-        paymentType,
-        paymentMethod: parsed.data.paymentMethod,
-        reference: parsed.data.reference,
-        status: 'pending',
-      },
-      message: 'Payment reference submitted. It remains pending until administrator verification.',
-    })
   } catch (error) {
     await client.query('ROLLBACK')
     next(error)
@@ -486,8 +340,8 @@ router.patch('/:id/cancel', async (req, res, next) => {
       await respondAfterRollback(client, res, 404, 'Booking not found.')
       return
     }
-    if (!['pending', 'accepted', 'awaiting_payment'].includes(booking.status)) {
-      await respondAfterRollback(client, res, 409, 'This booking can no longer be cancelled online.')
+    if (booking.status !== 'pending') {
+      await respondAfterRollback(client, res, 409, 'Only pending booking requests can be cancelled.')
       return
     }
     await client.query(
@@ -500,7 +354,7 @@ router.patch('/:id/cancel', async (req, res, next) => {
       id.data,
       'booking-cancelled',
       'Booking cancelled',
-      'The customer cancelled this booking request.',
+      'The customer cancelled this booking request before confirmation.',
     )
     await notifyBookingAdmins(
       client,

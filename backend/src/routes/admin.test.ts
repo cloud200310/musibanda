@@ -41,7 +41,6 @@ test('admin user list and detail endpoints reject unauthenticated requests', asy
   for (const path of [
     '/api/admin/users',
     '/api/admin/users/00000000-0000-4000-8000-000000000000',
-    '/api/admin/payments/00000000-0000-4000-8000-000000000000',
   ]) {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`)
     assert.equal(response.status, 401)

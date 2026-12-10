@@ -122,7 +122,6 @@ export default function BookMusician() {
   }
 
   const fee = Number(musician?.starting_price ?? 0)
-  const deposit = Math.max(0.01, Math.round(fee * 0.3 * 100) / 100)
   const musicianImage = getAssetUrl(musician?.profile_image_url)
   const inputClass = 'mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15'
   const labelClass = 'block text-sm font-semibold text-slate-200'
@@ -252,10 +251,8 @@ export default function BookMusician() {
                   <div className="flex justify-between gap-3 text-slate-300"><span>Performance fee</span><span>{pesoFormatter.format(fee)}</span></div>
                   <div className="mt-2 flex justify-between gap-3 text-slate-400"><span>Additional charges</span><span>{pesoFormatter.format(0)}</span></div>
                   <div className="mt-3 flex justify-between gap-3 border-t border-[#303642] pt-3 font-bold text-white"><span>Total</span><span>{pesoFormatter.format(fee)}</span></div>
-                  <div className="mt-3 flex justify-between gap-3 text-slate-300"><span>Required deposit (30%)</span><span>{pesoFormatter.format(deposit)}</span></div>
-                  <div className="mt-2 flex justify-between gap-3 text-slate-400"><span>Remaining balance</span><span>{pesoFormatter.format(Math.max(0, fee - deposit))}</span></div>
                 </div>
-                <p className="mt-4 text-xs leading-5 text-slate-500">The deposit is only due if the musician accepts. Payments use manual reference submission and require administrator verification.</p>
+                <p className="mt-4 text-xs leading-5 text-slate-400">This is the musician’s saved starting-price reference. Payment is arranged and settled directly between you and the musician outside Musibanda, using cash, e-wallet, bank transfer, or another method you agree on together.</p>
               </div>
             </aside>
           </div>

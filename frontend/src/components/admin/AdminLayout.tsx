@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  Bell, CalendarDays, CreditCard, LayoutDashboard, LogOut, Menu, Music2, Settings, Users, UserRound, X,
+  Bell, CalendarDays, LayoutDashboard, LogOut, Menu, Music2, Settings, Users, UserRound, X,
 } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import { getAssetUrl } from '../../lib/api'
@@ -13,7 +13,6 @@ const navItems = [
   { label: 'Manage Musicians', to: '/admin/musicians', icon: Music2 },
   { label: 'Manage Customers', to: '/admin/customers', icon: UserRound },
   { label: 'Manage Bookings', to: '/admin/bookings', icon: CalendarDays },
-  { label: 'Manage Payments', to: '/admin/payments', icon: CreditCard },
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
   { label: 'My Profile', to: '/account/profile', icon: UserRound },
   { label: 'Account Settings', to: '/account/settings', icon: Settings },

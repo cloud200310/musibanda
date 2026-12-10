@@ -30,10 +30,9 @@ type BookingDetail = BookingRecord & {
   map_url: string
   venue_type: string
   venue_instructions: string
-  deposit_amount: string
 }
 
-const statuses = ['pending', 'accepted', 'awaiting_payment', 'confirmed', 'completed', 'cancelled', 'rejected']
+const statuses = ['pending', 'confirmed', 'completed', 'cancelled', 'rejected']
 
 export default function Bookings() {
   const [bookings, setBookings] = useState<BookingRecord[]>([])
@@ -81,7 +80,7 @@ export default function Bookings() {
 
   return (
     <>
-      <PageTitle title="Manage Bookings" description="Search event reservations and review their current status." />
+      <PageTitle title="Manage Bookings" description="Review booking requests and scheduling. Payments are arranged and settled directly between each customer and musician outside Musibanda." />
       <form onSubmit={submitSearch} className="mb-5 flex flex-col gap-3 sm:flex-row">
         <label className="relative flex-1">
           <span className="sr-only">Search bookings</span><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -103,14 +102,13 @@ export default function Bookings() {
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <p><span className="font-semibold text-slate-700">Customer:</span> {selected.customer_name} ({selected.customer_email})</p>
             <p><span className="font-semibold text-slate-700">Musician:</span> {selected.musician_name} ({selected.musician_email})</p>
-            <p><span className="font-semibold text-slate-700">Amount:</span> PHP {Number(selected.amount).toLocaleString()}</p>
+            <p><span className="font-semibold text-slate-700">Performance fee reference:</span> PHP {Number(selected.amount).toLocaleString()}</p>
             <p><span className="font-semibold text-slate-700">Status:</span> <StatusBadge value={selected.status} /></p>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <p><span className="font-semibold text-slate-700">Event:</span> {selected.event_type} · {selected.guest_count} guests · {selected.event_duration_minutes / 60} hours</p>
             <p><span className="font-semibold text-slate-700">Venue:</span> {selected.venue_name}, {selected.venue_address}, {selected.city}, {selected.province} {selected.postal_code}</p>
             {selected.map_url && <p><a href={selected.map_url} target="_blank" rel="noreferrer" className="text-amber-800 underline">Open venue map</a></p>}
-            <p><span className="font-semibold text-slate-700">Deposit:</span> PHP {Number(selected.deposit_amount).toLocaleString()}</p>
             <p><span className="font-semibold text-slate-700">Venue type:</span> {selected.venue_type}</p>
             <p><span className="font-semibold text-slate-700">Event description:</span> {selected.event_description || 'None provided.'}</p>
             <p><span className="font-semibold text-slate-700">Venue instructions:</span> {selected.venue_instructions || 'None provided.'}</p>

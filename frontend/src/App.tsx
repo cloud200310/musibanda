@@ -13,7 +13,6 @@ import Dashboard from './pages/admin/Dashboard'
 import Users from './pages/admin/Users'
 import Musicians from './pages/admin/Musicians'
 import Bookings from './pages/admin/Bookings'
-import Payments from './pages/admin/Payments'
 import Notifications from './pages/admin/Notifications'
 import BookMusician from './pages/customer/BookMusician'
 import BrowseMusicians from './pages/customer/BrowseMusicians'
@@ -98,7 +97,7 @@ function ApplicationRoutes() {
             <Route path="musicians" element={<Musicians />} />
             <Route path="customers" element={<Users roleFilter="customer" />} />
             <Route path="bookings" element={<Bookings />} />
-            <Route path="payments" element={<Payments />} />
+            <Route path="payments" element={<Navigate to="/admin/bookings" replace />} />
             <Route path="notifications" element={<Notifications />} />
           </Route>
         </Route>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bookingRequestSchema, paymentSubmissionSchema } from './bookings.js'
+import { bookingRequestSchema, getBookingStatusTransition } from './bookings.js'
 
 const validBookingRequest = {
   musicianId: '4db52e8a-77c5-4809-8c22-117289d67e4e',
@@ -41,21 +41,10 @@ test('booking request validates required event and venue information', () => {
   }).success, false)
 })
 
-test('payment reference accepts supported manual methods and rejects client-supplied amounts', () => {
-  assert.equal(paymentSubmissionSchema.safeParse({
-    paymentType: 'deposit',
-    paymentMethod: 'gcash',
-    reference: 'GCASH-12345',
-  }).success, true)
-  assert.equal(paymentSubmissionSchema.safeParse({
-    paymentType: 'balance',
-    paymentMethod: 'cash',
-    reference: 'CASH-12345',
-  }).success, false)
-  assert.equal(paymentSubmissionSchema.safeParse({
-    paymentType: 'deposit',
-    paymentMethod: 'maya',
-    reference: 'A1',
-    amount: 1,
-  }).success, false)
+test('booking actions confirm accepted requests and only complete confirmed performances', () => {
+  assert.equal(getBookingStatusTransition('pending', 'accept'), 'confirmed')
+  assert.equal(getBookingStatusTransition('pending', 'reject'), 'rejected')
+  assert.equal(getBookingStatusTransition('confirmed', 'complete'), 'completed')
+  assert.equal(getBookingStatusTransition('pending', 'complete'), null)
+  assert.equal(getBookingStatusTransition('confirmed', 'accept'), null)
 })
