@@ -107,7 +107,7 @@ export default function Bookings() {
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <p><span className="font-semibold text-slate-700">Event:</span> {selected.event_type} · {selected.guest_count} guests · {selected.event_duration_minutes / 60} hours</p>
-            <p><span className="font-semibold text-slate-700">Venue:</span> {selected.venue_name}, {selected.venue_address}, {selected.city}, {selected.province} {selected.postal_code}</p>
+            <p><span className="font-semibold text-slate-700">Event location:</span> {selected.location}</p>
             {selected.map_url && <p><a href={selected.map_url} target="_blank" rel="noreferrer" className="text-amber-800 underline">Open venue map</a></p>}
             <p><span className="font-semibold text-slate-700">Venue type:</span> {selected.venue_type}</p>
             <p><span className="font-semibold text-slate-700">Event description:</span> {selected.event_description || 'None provided.'}</p>

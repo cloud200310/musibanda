@@ -21,6 +21,15 @@ const validBookingRequest = {
   venueInstructions: 'Use the side entrance for load-in.',
 }
 
+const compactBookingRequest = {
+  musicianId: validBookingRequest.musicianId,
+  eventDetails: 'Wedding reception\nPlease play our preferred songs.',
+  eventLocation: 'Garden Hall, 123 Main Street, Davao City/Davao del Sur',
+  eventDate: '2027-01-15',
+  eventStartTime: '18:30',
+  durationMinutes: 180,
+}
+
 test('booking request validates required event and venue information', () => {
   assert.equal(bookingRequestSchema.safeParse(validBookingRequest).success, true)
   assert.equal(bookingRequestSchema.safeParse({
@@ -39,6 +48,44 @@ test('booking request validates required event and venue information', () => {
     ...validBookingRequest,
     mapUrl: 'javascript:alert(1)',
   }).success, false)
+})
+
+test('compact booking requests derive legacy database fields with safe defaults', () => {
+  const parsed = bookingRequestSchema.safeParse(compactBookingRequest)
+  assert.equal(parsed.success, true)
+  if (!parsed.success) return
+
+  assert.equal(parsed.data.eventName, 'Wedding reception')
+  assert.equal(parsed.data.eventType, 'Other')
+  assert.equal(parsed.data.eventLocation, compactBookingRequest.eventLocation)
+  assert.equal(parsed.data.venueName, compactBookingRequest.eventLocation)
+  assert.equal(parsed.data.venueAddress, compactBookingRequest.eventLocation)
+  assert.equal(parsed.data.city, '')
+  assert.equal(parsed.data.province, '')
+  assert.equal(parsed.data.guestCount, 1)
+  assert.equal(parsed.data.venueType, 'indoor')
+  assert.equal(parsed.data.eventDescription, compactBookingRequest.eventDetails)
+})
+
+test('compact booking requests require both an event location and event details', () => {
+  assert.equal(bookingRequestSchema.safeParse({
+    ...compactBookingRequest,
+    eventLocation: '',
+  }).success, false)
+  assert.equal(bookingRequestSchema.safeParse({
+    ...compactBookingRequest,
+    eventDetails: '',
+  }).success, false)
+})
+
+test('legacy booking requests with separate location fields remain compatible', () => {
+  const parsed = bookingRequestSchema.safeParse(validBookingRequest)
+  assert.equal(parsed.success, true)
+  if (!parsed.success) return
+
+  assert.equal(parsed.data.eventLocation, '123 Main Street, Barangay Central, Davao City, Davao del Sur')
+  assert.equal(parsed.data.eventName, validBookingRequest.eventName)
+  assert.equal(parsed.data.venueName, validBookingRequest.venueName)
 })
 
 test('booking actions confirm accepted requests and only complete confirmed performances', () => {

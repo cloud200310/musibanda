@@ -101,7 +101,7 @@ export default function CustomerBookings() {
 
                   <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
                     <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Duration</span><span className="mt-1 block">{booking.event_duration_minutes / 60} hours</span></p>
-                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Venue</span><span className="mt-1 block">{booking.venue_name}</span></p>
+                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Event location</span><span className="mt-1 block">{booking.location}</span></p>
                     <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Performance fee reference</span><span className="mt-1 block font-semibold text-white">{pesoFormatter.format(feeReference)}</span></p>
                   </div>
 
@@ -124,13 +124,10 @@ export default function CustomerBookings() {
                         </div>
                       </section>
                       <section>
-                        <h3 className="flex items-center gap-2 text-sm font-bold text-white"><MapPin size={16} className="text-blue-300" /> Performance Location</h3>
+                        <h3 className="flex items-center gap-2 text-sm font-bold text-white"><MapPin size={16} className="text-blue-300" /> Event Location</h3>
                         <div className="mt-3 rounded-xl border border-[#303642] bg-[#111827] p-4 text-sm text-slate-300">
-                          <p className="font-semibold text-white">{booking.venue_name}</p>
-                          <p className="mt-1">{booking.venue_address}, {booking.city}, {booking.province} {booking.postal_code}</p>
-                          <p className="mt-2 text-slate-400">{booking.venue_type === 'indoor' ? 'Indoor' : 'Outdoor'} event</p>
+                          <p className="font-semibold text-white">{booking.location}</p>
                           {booking.map_url && <a href={booking.map_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-blue-300 hover:text-blue-200">Open map <ExternalLink size={13} /></a>}
-                          {booking.venue_instructions && <p className="mt-3 whitespace-pre-wrap">{booking.venue_instructions}</p>}
                         </div>
                       </section>
                       <section>

@@ -94,7 +94,7 @@ The command requires 8–64 characters, matching customer and musician passwords
 - `GET /api/auth/me` — return the current authenticated account.
 - `POST /api/auth/logout` — revoke the current session.
 - `GET /api/bookings/mine` — return only the authenticated customer's bookings or the authenticated musician's assigned bookings.
-- `POST /api/bookings` — create a customer booking request using the musician's saved starting price and required event/venue details.
+- `POST /api/bookings` — create a customer booking request using the musician's saved starting price, event schedule, combined location, and notes. Legacy venue columns are populated with compatible defaults.
 - `PATCH /api/bookings/:id/status` — musician accepts/rejects a pending request or marks a past confirmed performance completed.
 - `PATCH /api/bookings/:id/cancel` — customer cancels their own unconfirmed booking.
 - `GET /api/notifications/mine` — return the authenticated customer's or musician's notifications, including an upcoming-performance reminder within 24 hours.

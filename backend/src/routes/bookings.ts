@@ -14,21 +14,53 @@ const mapUrlSchema = z.union([
 
 export const bookingRequestSchema = z.object({
   musicianId: z.string().uuid(),
-  eventName: z.string().trim().min(2).max(120),
-  eventType: z.enum(eventTypes),
+  eventName: z.string().trim().min(2).max(120).optional(),
+  eventDetails: z.string().trim().min(2).max(2000).optional(),
+  eventLocation: z.string().trim().min(5).max(500).optional(),
+  eventType: z.enum(eventTypes).optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   eventStartTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   durationMinutes: z.number().int().min(30).max(720),
-  guestCount: z.number().int().min(1).max(100000),
+  guestCount: z.number().int().min(1).max(100000).optional(),
   eventDescription: z.string().trim().max(2000).optional().default(''),
-  venueName: z.string().trim().min(2).max(160),
-  venueAddress: z.string().trim().min(5).max(300),
-  city: z.string().trim().min(2).max(120),
-  province: z.string().trim().min(2).max(120),
+  venueName: z.string().trim().min(2).max(160).optional(),
+  venueAddress: z.string().trim().min(5).max(300).optional(),
+  city: z.string().trim().min(2).max(120).optional(),
+  province: z.string().trim().min(2).max(120).optional(),
   postalCode: z.string().trim().max(20).optional().default(''),
   mapUrl: mapUrlSchema.optional().default(''),
-  venueType: z.enum(['indoor', 'outdoor']),
+  venueType: z.enum(['indoor', 'outdoor']).optional(),
   venueInstructions: z.string().trim().max(1000).optional().default(''),
+}).superRefine((input, context) => {
+  if (!input.eventLocation && !input.venueAddress) {
+    context.addIssue({ code: 'custom', path: ['eventLocation'], message: 'Enter the event location.' })
+  }
+  if (!input.eventName && !input.eventDetails?.trim() && !input.eventDescription?.trim()) {
+    context.addIssue({ code: 'custom', path: ['eventDetails'], message: 'Enter event details or notes.' })
+  }
+}).transform((input) => {
+  const eventLocation = input.eventLocation ?? [input.venueAddress, input.city, input.province].filter(Boolean).join(', ')
+  const eventDescription = input.eventDetails ?? input.eventDescription ?? ''
+  const firstDetailsLine = eventDescription.split(/\r?\n/, 1)[0]?.trim()
+  const eventName = input.eventName
+    ?? (firstDetailsLine && firstDetailsLine.length >= 2 ? firstDetailsLine.slice(0, 120) : input.eventType ?? 'Other booking')
+
+  return {
+    ...input,
+    eventName,
+    eventType: input.eventType ?? 'Other',
+    eventDescription,
+    eventLocation,
+    guestCount: input.guestCount ?? 1,
+    venueName: input.venueName ?? eventLocation.slice(0, 160),
+    venueAddress: input.venueAddress ?? eventLocation.slice(0, 300),
+    city: input.city ?? '',
+    province: input.province ?? '',
+    postalCode: input.postalCode ?? '',
+    mapUrl: input.mapUrl ?? '',
+    venueType: input.venueType ?? 'indoor',
+    venueInstructions: input.venueInstructions ?? '',
+  }
 })
 
 const bookingActionSchema = z.object({
@@ -129,7 +161,7 @@ router.post('/', async (req, res, next) => {
 
     const amount = performanceFee
     const bookingId = randomUUID()
-    const location = `${input.venueAddress}, ${input.city}, ${input.province}`
+    const location = input.eventLocation
     const result = await client.query(
       `INSERT INTO bookings (
          id, customer_id, musician_id, event_date, event_type, location, notes,

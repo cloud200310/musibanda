@@ -1,44 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarDays, MapPin, Music2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock3, MapPin, Music2, UserRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../../auth/useAuth'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import { bookingEventTypes, pesoFormatter } from '../../lib/bookings'
 import type { MusicianProfile } from '../../lib/musicians'
 
 type BookingForm = {
-  eventName: string
   eventType: string
   eventDate: string
   eventStartTime: string
   durationMinutes: string
-  guestCount: string
-  eventDescription: string
-  venueName: string
-  venueAddress: string
-  city: string
-  province: string
-  postalCode: string
-  mapUrl: string
-  venueType: 'indoor' | 'outdoor'
-  venueInstructions: string
+  eventLocation: string
+  eventDetails: string
 }
 
 const initialForm: BookingForm = {
-  eventName: '',
   eventType: '',
   eventDate: '',
   eventStartTime: '',
   durationMinutes: '120',
-  guestCount: '',
-  eventDescription: '',
-  venueName: '',
-  venueAddress: '',
-  city: '',
-  province: '',
-  postalCode: '',
-  mapUrl: '',
-  venueType: 'indoor',
-  venueInstructions: '',
+  eventLocation: '',
+  eventDetails: '',
 }
 
 function localDateValue() {
@@ -50,6 +33,7 @@ function localDateValue() {
 export default function BookMusician() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [musician, setMusician] = useState<MusicianProfile | null>(null)
   const [form, setForm] = useState(initialForm)
   const [loading, setLoading] = useState(true)
@@ -94,21 +78,12 @@ export default function BookMusician() {
         method: 'POST',
         body: {
           musicianId: musician.id,
-          eventName: form.eventName,
-          eventType: form.eventType,
+          eventType: form.eventType || undefined,
           eventDate: form.eventDate,
           eventStartTime: form.eventStartTime,
           durationMinutes: Number(form.durationMinutes),
-          guestCount: Number(form.guestCount),
-          eventDescription: form.eventDescription,
-          venueName: form.venueName,
-          venueAddress: form.venueAddress,
-          city: form.city,
-          province: form.province,
-          postalCode: form.postalCode,
-          mapUrl: form.mapUrl,
-          venueType: form.venueType,
-          venueInstructions: form.venueInstructions,
+          eventLocation: form.eventLocation.trim(),
+          eventDetails: form.eventDetails.trim(),
         },
       })
       navigate('/customer/bookings', {
@@ -128,14 +103,14 @@ export default function BookMusician() {
 
   return (
     <main className="min-h-[70vh] bg-[#0B0D12] px-5 py-10 text-white sm:px-8 lg:px-10 lg:py-14">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-3xl">
         <Link to={`/musicians/${id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-blue-300 transition hover:text-blue-200">
           <ArrowLeft size={16} /> Back to musician
         </Link>
         <header className="mt-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Booking request</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Book a musician</h1>
-          <p className="mt-3 text-sm text-slate-400">Share your event details. No payment is taken when you send a request.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Request a booking</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Request a Booking</h1>
+          {musician && <p className="mt-3 text-sm leading-6 text-slate-400">Send a booking request to {musician.stage_name}. They’ll review your event details and coordinate payment directly with you.</p>}
         </header>
 
         {loading ? (
@@ -143,118 +118,82 @@ export default function BookMusician() {
         ) : !musician ? (
           <p role="alert" className="mt-8 rounded-2xl border border-rose-900 bg-rose-950/40 p-6 text-rose-200">{error || 'Musician profile not found.'}</p>
         ) : (
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <form onSubmit={submitBooking} className="space-y-6">
-              {error && <p role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{error}</p>}
+          <div className="mt-7 space-y-5">
+            {error && <p role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{error}</p>}
 
-              <section className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-7">
-                <h2 className="text-lg font-bold text-white">Event information</h2>
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>
-                    Event name
-                    <input required minLength={2} maxLength={120} value={form.eventName} onChange={(e) => updateForm('eventName', e.target.value)} className={inputClass} placeholder="e.g. Ana and Mark’s wedding" />
-                  </label>
-                  <label className={labelClass}>
-                    Event type
-                    <select required value={form.eventType} onChange={(e) => updateForm('eventType', e.target.value)} className={inputClass}>
-                      <option value="">Select an event type</option>
-                      {bookingEventTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-                    </select>
-                  </label>
-                  <label className={labelClass}>
-                    Event date
-                    <input required type="date" min={localDateValue()} value={form.eventDate} onChange={(e) => updateForm('eventDate', e.target.value)} className={inputClass} />
-                  </label>
-                  <label className={labelClass}>
-                    Start time (Philippine time)
-                    <input required type="time" value={form.eventStartTime} onChange={(e) => updateForm('eventStartTime', e.target.value)} className={inputClass} />
-                  </label>
-                  <label className={labelClass}>
-                    Performance duration
-                    <select required value={form.durationMinutes} onChange={(e) => updateForm('durationMinutes', e.target.value)} className={inputClass}>
-                      {[60, 90, 120, 180, 240, 300, 360, 480, 600, 720].map((minutes) => (
-                        <option key={minutes} value={minutes}>{minutes % 60 ? `${minutes / 60} hours` : `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={labelClass}>
-                    Expected guests
-                    <input required type="number" min={1} max={100000} step={1} value={form.guestCount} onChange={(e) => updateForm('guestCount', e.target.value)} className={inputClass} placeholder="e.g. 80" />
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Additional event description <span className="font-normal text-slate-500">(optional)</span>
-                    <textarea maxLength={2000} rows={4} value={form.eventDescription} onChange={(e) => updateForm('eventDescription', e.target.value)} className={inputClass} placeholder="Tell the musician about your event, preferred songs, and schedule." />
-                  </label>
-                </div>
-              </section>
+            <section aria-label="Selected musician and starting fee" className="flex items-center gap-4 rounded-2xl border border-[#303642] bg-[#1B1F29] p-4 sm:p-5">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#111827]">
+                {musicianImage ? <img src={musicianImage} alt="" className="h-full w-full object-cover" /> : <Music2 size={26} className="text-blue-300" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-lg font-bold text-white">{musician.stage_name}</h2>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={14} />{musician.city}</p>
+                {musician.genres.length > 0 && <p className="mt-1 truncate text-xs text-slate-400">{musician.genres.join(' · ')}</p>}
+              </div>
+              <div className="shrink-0 border-l border-[#303642] pl-4 text-right">
+                <p className="text-xs text-slate-400">Starting Performance Fee</p>
+                <p className="mt-1 font-bold text-white">{fee > 0 ? pesoFormatter.format(fee) : 'Contact for rates'}</p>
+              </div>
+            </section>
 
-              <section className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-7">
-                <h2 className="text-lg font-bold text-white">Performance Location</h2>
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>
-                    Venue or establishment name
-                    <input required minLength={2} maxLength={160} value={form.venueName} onChange={(e) => updateForm('venueName', e.target.value)} className={inputClass} placeholder="Venue name" />
-                  </label>
-                  <label className={labelClass}>
-                    Indoor or outdoor
-                    <select value={form.venueType} onChange={(e) => updateForm('venueType', e.target.value as BookingForm['venueType'])} className={inputClass}>
-                      <option value="indoor">Indoor</option>
-                      <option value="outdoor">Outdoor</option>
-                    </select>
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Complete venue address
-                    <input required minLength={5} maxLength={300} value={form.venueAddress} onChange={(e) => updateForm('venueAddress', e.target.value)} className={inputClass} placeholder="Street, building, barangay" />
-                  </label>
-                  <label className={labelClass}>
-                    City or municipality
-                    <input required minLength={2} maxLength={120} value={form.city} onChange={(e) => updateForm('city', e.target.value)} className={inputClass} placeholder="City or municipality" />
-                  </label>
-                  <label className={labelClass}>
-                    Province
-                    <input required minLength={2} maxLength={120} value={form.province} onChange={(e) => updateForm('province', e.target.value)} className={inputClass} placeholder="Province" />
-                  </label>
-                  <label className={labelClass}>
-                    Postal code <span className="font-normal text-slate-500">(optional)</span>
-                    <input maxLength={20} value={form.postalCode} onChange={(e) => updateForm('postalCode', e.target.value)} className={inputClass} placeholder="Postal code" />
-                  </label>
-                  <label className={labelClass}>
-                    Google Maps link <span className="font-normal text-slate-500">(optional)</span>
-                    <input type="url" maxLength={2048} value={form.mapUrl} onChange={(e) => updateForm('mapUrl', e.target.value)} className={inputClass} placeholder="https://maps.google.com/…" />
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Special venue instructions <span className="font-normal text-slate-500">(optional)</span>
-                    <textarea maxLength={1000} rows={3} value={form.venueInstructions} onChange={(e) => updateForm('venueInstructions', e.target.value)} className={inputClass} placeholder="Parking, load-in, sound check, or access details." />
-                  </label>
+            <form onSubmit={submitBooking} className="space-y-5 rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-7">
+              <div className="flex items-start gap-3 rounded-xl border border-[#303642] bg-[#111827] px-4 py-3">
+                <UserRound size={16} className="mt-0.5 shrink-0 text-blue-300" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white">Booking as {user?.fullName ?? 'your account'}</p>
+                  <p className="mt-1 truncate text-xs text-slate-400">{[user?.email, user?.phone].filter(Boolean).join(' · ')}</p>
                 </div>
-              </section>
+              </div>
+
+              <label className={labelClass}>
+                Event Date
+                <span className="relative block">
+                  <CalendarDays size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input required type="date" min={localDateValue()} value={form.eventDate} onChange={(event) => updateForm('eventDate', event.target.value)} className={`${inputClass} pl-10`} />
+                </span>
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={labelClass}>
+                  Start Time
+                  <span className="relative block">
+                    <Clock3 size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input required type="time" value={form.eventStartTime} onChange={(event) => updateForm('eventStartTime', event.target.value)} className={`${inputClass} pl-10`} />
+                  </span>
+                </label>
+                <label className={labelClass}>
+                  Duration
+                  <select required value={form.durationMinutes} onChange={(event) => updateForm('durationMinutes', event.target.value)} className={inputClass}>
+                    {[60, 90, 120, 180, 240, 300, 360, 480, 600, 720].map((minutes) => (
+                      <option key={minutes} value={minutes}>{minutes % 60 ? `${minutes / 60} hours` : `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className={labelClass}>
+                Event Location
+                <input required minLength={5} maxLength={500} value={form.eventLocation} onChange={(event) => updateForm('eventLocation', event.target.value)} className={inputClass} placeholder="Venue name, street address, city/province" />
+              </label>
+
+              <label className={labelClass}>
+                Event / Gig Type <span className="font-normal text-slate-400">(optional)</span>
+                <select value={form.eventType} onChange={(event) => updateForm('eventType', event.target.value)} className={inputClass}>
+                  <option value="">Select a type (optional)</option>
+                  {bookingEventTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
+              </label>
+
+              <label className={labelClass}>
+                Event Details / Notes
+                <textarea required minLength={2} maxLength={2000} rows={4} value={form.eventDetails} onChange={(event) => updateForm('eventDetails', event.target.value)} className={inputClass} placeholder="Add the event name, preferred songs, and any special instructions." />
+              </label>
 
               <button type="submit" disabled={submitting || fee <= 0} className="w-full rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
                 {submitting ? 'Sending request…' : 'Send booking request'}
               </button>
               {fee <= 0 && <p role="status" className="text-sm text-amber-200">This musician has not set a starting price, so booking requests are unavailable.</p>}
             </form>
-
-            <aside className="overflow-hidden rounded-2xl border border-[#303642] bg-[#1B1F29] lg:sticky lg:top-28">
-              <div className="grid min-h-48 place-items-center bg-[#111827]">
-                {musicianImage ? (
-                  <img src={musicianImage} alt={`${musician.stage_name} profile`} className="max-h-64 w-full object-contain" />
-                ) : <Music2 size={48} className="text-blue-400/70" />}
-              </div>
-              <div className="p-5">
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-300"><CalendarDays size={14} /> Selected musician</p>
-                <h2 className="mt-2 text-xl font-bold text-white">{musician.stage_name}</h2>
-                <p className="mt-2 flex items-center gap-2 text-sm text-slate-400"><MapPin size={15} />{musician.city}</p>
-                {musician.genres.length > 0 && <p className="mt-3 text-xs leading-5 text-slate-300">{musician.genres.join(' · ')}</p>}
-                <p className="mt-4 line-clamp-4 text-sm leading-6 text-slate-400">{musician.bio || 'No biography provided.'}</p>
-                <div className="mt-5 border-t border-[#303642] pt-4 text-sm">
-                  <div className="flex justify-between gap-3 text-slate-300"><span>Performance fee</span><span>{pesoFormatter.format(fee)}</span></div>
-                  <div className="mt-2 flex justify-between gap-3 text-slate-400"><span>Additional charges</span><span>{pesoFormatter.format(0)}</span></div>
-                  <div className="mt-3 flex justify-between gap-3 border-t border-[#303642] pt-3 font-bold text-white"><span>Total</span><span>{pesoFormatter.format(fee)}</span></div>
-                </div>
-                <p className="mt-4 text-xs leading-5 text-slate-400">This is the musician’s saved starting-price reference. Payment is arranged and settled directly between you and the musician outside Musibanda, using cash, e-wallet, bank transfer, or another method you agree on together.</p>
-              </div>
-            </aside>
           </div>
         )}
       </div>

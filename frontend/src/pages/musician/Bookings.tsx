@@ -120,11 +120,8 @@ export default function MusicianBookings() {
                     </div>
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4 sm:col-span-2">
                       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><MapPin size={15} /> Performance Location</p>
-                      <p className="mt-2 font-semibold text-slate-200">{booking.venue_name}</p>
-                      <p className="mt-1 text-sm text-slate-400">{booking.venue_address}, {booking.city}, {booking.province} {booking.postal_code}</p>
-                      <p className="mt-1 text-sm text-slate-400">{booking.venue_type === 'indoor' ? 'Indoor' : 'Outdoor'} event</p>
+                      <p className="mt-2 font-semibold text-slate-200">{booking.location}</p>
                       {booking.map_url && <a href={booking.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-blue-300 hover:text-blue-200">Open map <MapPin size={13} /></a>}
-                      {booking.venue_instructions && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-400">Instructions: {booking.venue_instructions}</p>}
                     </div>
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4 sm:col-span-2">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Performance fee reference</p>
