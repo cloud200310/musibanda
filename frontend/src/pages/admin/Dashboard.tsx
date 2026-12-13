@@ -13,8 +13,8 @@ type DashboardData = {
     pendingBookings: number
   }
   bookingStatuses: { status: string; count: number }[]
-  recentBookings: { id: string; event_date: string; event_type: string; status: string; amount: string; customer_name: string; musician_name: string }[]
-  recentUsers: { id: string; full_name: string; email: string; role: string; created_at: string }[]
+  recentBookings: { id: string; event_date: string; event_type: string | null; status: string; customer_name: string; musician_name: string }[]
+  recentUsers: { id: string; first_name: string; middle_name: string | null; last_name: string; email: string; role: string; created_at: string }[]
 }
 
 const cards = [
@@ -111,7 +111,7 @@ export default function Dashboard() {
                   {data.recentUsers.map((registeredUser) => (
                     <div key={registeredUser.id} className="flex items-center justify-between gap-3 py-3 first:pt-1">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-800">{registeredUser.full_name}</p>
+                        <p className="truncate text-sm font-semibold text-slate-800">{[registeredUser.first_name, registeredUser.middle_name, registeredUser.last_name].filter(Boolean).join(' ')}</p>
                         <p className="truncate text-xs text-slate-500">{registeredUser.email}</p>
                       </div>
                       <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs capitalize text-slate-600">{registeredUser.role}</span>

@@ -1,10 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowRight, MapPin, Music2, Search, SlidersHorizontal } from 'lucide-react'
-import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import SearchableMultiSelect from '../../components/SearchableMultiSelect'
 import { eventCategories } from '../../lib/events'
-import type { PhilippineLocationSelection } from '../../lib/philippineLocations'
 import { musicGenres, type MusicianProfile } from '../../lib/musicians'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 
@@ -97,7 +95,7 @@ export default function BrowseMusicians() {
                   </div>
                   <div className="p-5">
                     <h2 className="text-lg font-bold text-white">{musician.stage_name}</h2>
-                    <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={15} />{musician.city ? `${musician.city}, Philippines` : 'Location not provided'}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={15} />{[musician.city_municipality, musician.province].filter(Boolean).join(', ') || 'Location not provided'}</p>
                     <p className="mt-4 min-h-10 line-clamp-3 text-sm leading-5 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
                     {musician.bio && <Link to={`/musicians/${musician.id}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-300 transition hover:text-blue-200">Read more <ArrowRight size={13} /></Link>}
                     {musician.event_types.length > 0 && <p className="mt-3 text-xs text-slate-400">Events: {musician.event_types.slice(0, 3).join(' · ')}</p>}
@@ -129,9 +127,8 @@ function SearchFilters({ filtersKey, onApply }: {
     event: initialParams.get('event') ?? '',
     genres: selectedGenres ? selectedGenres.split(',').filter(Boolean) : legacyGenre ? [legacyGenre] : [],
     location: initialParams.get('location') ?? '',
-    regionCode: initialParams.get('regionCode') ?? '',
-    provinceCode: initialParams.get('provinceCode') ?? '',
-    cityMunicipalityCode: initialParams.get('cityMunicipalityCode') ?? '',
+    cityMunicipality: initialParams.get('cityMunicipality') ?? '',
+    province: initialParams.get('province') ?? '',
     minPrice: initialParams.get('minPrice') ?? '',
     maxPrice: initialParams.get('maxPrice') ?? '',
     sort: initialParams.get('sort') ?? 'name',
@@ -144,9 +141,8 @@ function SearchFilters({ filtersKey, onApply }: {
     if (draft.event.trim()) params.set('event', draft.event.trim())
     if (draft.genres.length) params.set('genres', draft.genres.join(','))
     if (draft.location.trim()) params.set('location', draft.location.trim())
-    if (draft.regionCode) params.set('regionCode', draft.regionCode)
-    if (draft.provinceCode) params.set('provinceCode', draft.provinceCode)
-    if (draft.cityMunicipalityCode) params.set('cityMunicipalityCode', draft.cityMunicipalityCode)
+    if (draft.cityMunicipality.trim()) params.set('cityMunicipality', draft.cityMunicipality.trim())
+    if (draft.province.trim()) params.set('province', draft.province.trim())
     if (draft.minPrice.trim()) params.set('minPrice', draft.minPrice.trim())
     if (draft.maxPrice.trim()) params.set('maxPrice', draft.maxPrice.trim())
     if (draft.sort) params.set('sort', draft.sort)
@@ -178,33 +174,24 @@ function SearchFilters({ filtersKey, onApply }: {
               onChange={(genres) => setDraft({ ...draft, genres })}
             />
           </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <PhilippineLocationPicker
-              value={{
-                regionCode: draft.regionCode,
-                provinceCode: draft.provinceCode,
-                cityMunicipalityCode: draft.cityMunicipalityCode,
-                city: draft.location,
-              }}
-              onChange={(location: PhilippineLocationSelection) => setDraft({
-                ...draft,
-                location: location.city,
-                regionCode: location.regionCode,
-                provinceCode: location.provinceCode,
-                cityMunicipalityCode: location.cityMunicipalityCode,
-              })}
-            />
-          </div>
+          <label className="text-xs font-semibold text-slate-300">
+            City or municipality
+            <input maxLength={100} value={draft.cityMunicipality} onChange={(event) => setDraft({ ...draft, cityMunicipality: event.target.value })} placeholder="Any city or municipality" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+          </label>
+          <label className="text-xs font-semibold text-slate-300">
+            Province
+            <input maxLength={100} value={draft.province} onChange={(event) => setDraft({ ...draft, province: event.target.value })} placeholder="Any province" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+          </label>
           <fieldset className="text-xs font-semibold text-slate-300">
             <legend>Starting price range (PHP)</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <label>
                 <span className="sr-only">Minimum price</span>
-                <input type="number" min="0" max="100000000" value={draft.minPrice} onChange={(event) => setDraft({ ...draft, minPrice: event.target.value })} placeholder="Min" className="w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+                <input type="number" min="0" max="99999999.99" value={draft.minPrice} onChange={(event) => setDraft({ ...draft, minPrice: event.target.value })} placeholder="Min" className="w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
               </label>
               <label>
                 <span className="sr-only">Maximum price</span>
-                <input type="number" min="0" max="100000000" value={draft.maxPrice} onChange={(event) => setDraft({ ...draft, maxPrice: event.target.value })} placeholder="Max" className="w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+                <input type="number" min="0" max="99999999.99" value={draft.maxPrice} onChange={(event) => setDraft({ ...draft, maxPrice: event.target.value })} placeholder="Max" className="w-full rounded-xl border border-[#303642] bg-[#111827] px-3 py-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
               </label>
             </div>
           </fieldset>

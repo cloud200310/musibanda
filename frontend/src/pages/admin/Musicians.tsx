@@ -6,15 +6,22 @@ import { formatDate } from '../../components/admin/formatDate'
 
 type MusicianRecord = {
   id: string
-  full_name: string
+  first_name: string
+  middle_name: string | null
+  last_name: string
   email: string
-  phone: string
-  is_active: boolean
+  contact_number: string | null
+  account_status: 'active' | 'inactive'
   created_at: string
   stage_name: string | null
   bio: string | null
   genres: string[] | null
-  city: string | null
+  city_municipality: string | null
+  province: string | null
+}
+
+function getName(musician: MusicianRecord) {
+  return [musician.first_name, musician.middle_name, musician.last_name].filter(Boolean).join(' ')
 }
 
 export default function Musicians() {
@@ -57,7 +64,10 @@ export default function Musicians() {
     setSavingId(musician.id)
     setError('')
     try {
-      await apiRequest(`/admin/users/${musician.id}`, { method: 'PATCH', body: { isActive: !musician.is_active } })
+      await apiRequest(`/admin/users/${musician.id}`, {
+        method: 'PATCH',
+        body: { accountStatus: musician.account_status === 'active' ? 'inactive' : 'active' },
+      })
       await loadMusicians()
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not update this account.')
@@ -91,29 +101,29 @@ export default function Musicians() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr><th className="px-5 py-4 font-semibold">Performer</th><th className="px-5 py-4 font-semibold">Genres</th><th className="px-5 py-4 font-semibold">City</th><th className="px-5 py-4 font-semibold">Joined</th><th className="px-5 py-4 font-semibold">Status</th><th className="px-5 py-4 font-semibold">Actions</th></tr>
+                <tr><th className="px-5 py-4 font-semibold">Performer</th><th className="px-5 py-4 font-semibold">Genres</th><th className="px-5 py-4 font-semibold">City / municipality</th><th className="px-5 py-4 font-semibold">Joined</th><th className="px-5 py-4 font-semibold">Status</th><th className="px-5 py-4 font-semibold">Actions</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {musicians.map((musician) => (
                   <tr key={musician.id}>
                     <td className="px-5 py-4">
-                      <p className="font-semibold text-slate-800">{musician.stage_name || musician.full_name}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">{musician.full_name} · {musician.email}</p>
+                      <p className="font-semibold text-slate-800">{musician.stage_name || getName(musician)}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{getName(musician)} · {musician.email}</p>
                       <details className="mt-2">
                         <summary className="cursor-pointer text-xs font-semibold text-amber-800">Review profile</summary>
                         <div className="mt-2 max-w-md rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
                           <p>{musician.bio || 'No biography provided.'}</p>
-                          <p className="mt-2">Contact: {musician.phone}</p>
+                          <p className="mt-2">Contact: {musician.contact_number || 'Not provided'}</p>
                         </div>
                       </details>
                     </td>
                     <td className="px-5 py-4 text-slate-600">{musician.genres?.join(', ') || '—'}</td>
-                    <td className="px-5 py-4 text-slate-600">{musician.city || '—'}</td>
+                    <td className="px-5 py-4 text-slate-600">{[musician.city_municipality, musician.province].filter(Boolean).join(', ') || '—'}</td>
                     <td className="px-5 py-4 text-slate-600">{formatDate(musician.created_at)}</td>
-                    <td className="px-5 py-4"><StatusBadge value={musician.is_active ? 'active' : 'inactive'} /></td>
+                    <td className="px-5 py-4"><StatusBadge value={musician.account_status} /></td>
                     <td className="px-5 py-4">
                       <button type="button" disabled={savingId === musician.id} onClick={() => void toggleActive(musician)} className="font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50">
-                        {savingId === musician.id ? 'Saving…' : musician.is_active ? 'Deactivate' : 'Activate'}
+                        {savingId === musician.id ? 'Saving…' : musician.account_status === 'active' ? 'Deactivate' : 'Activate'}
                       </button>
                     </td>
                   </tr>

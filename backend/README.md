@@ -1,72 +1,23 @@
 # Musibanda API
 
-Express, TypeScript, and PostgreSQL API for account authentication, musician discovery, and administrator views.
+Express, TypeScript, and PostgreSQL API for account authentication, musician discovery, bookings, and administrator views.
 
 ## Local setup
 
 Requirements: Node.js 20.9+, PostgreSQL, and `psql`.
 
-1. Create a PostgreSQL database named `musibanda`.
+1. Create a disposable local PostgreSQL database named `railway`. Migration `008` checks the database name before making destructive changes.
 2. From `backend/`, run `npm install`.
-3. Copy `.env.example` to `.env` and set `DATABASE_URL` to the local database connection string. Keep `.env` private; it is ignored by Git. Set `DATABASE_URL` in your shell as well when running `psql` (`psql` does not load `.env` files).
-4. Apply the initial schema from the repository root:
+3. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the local database. Keep `.env` private; it is ignored by Git.
+4. To initialize a fresh local database, apply migrations `001` through `007` in order, then apply `008_reset_to_teacher_approved_erd.sql`. These first seven files are historical schema changes; `008` removes their legacy schema, creates the current three-table ERD, and adds a supporting `sessions` table for server-side authentication. Run `psql` commands from the repository root, for example:
 
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/001_initial_schema.sql
+   ```powershell
+   $env:DATABASE_URL = "postgresql://postgres:password@localhost:5432/railway"
+   psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend\migrations\001_initial_schema.sql
    ```
 
-   In PowerShell, set `$env:DATABASE_URL` in the current terminal, then use `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/001_initial_schema.sql`.
-
-5. Apply the musician discovery migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/002_musician_discovery.sql
-   ```
-
-   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/002_musician_discovery.sql`. Existing profiles retain their current data; musicians can optionally add a starting price, event types, and image URL.
-
-6. Apply the structured musician location migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/003_musician_locations.sql
-   ```
-
-   It adds nullable PSGC region, province, and city/municipality codes. Existing free-text city values are preserved and are not guessed or backfilled.
-
-7. Apply the account profile image migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/004_user_profile_images.sql
-   ```
-
-   It adds a nullable image URL to user accounts. Existing musician image URLs remain in `musician_profiles`.
-
-8. Apply the booking workflow migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/005_booking_workflow.sql
-   ```
-
-   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/005_booking_workflow.sql`. It adds event and venue fields, booking workflow statuses, deposit tracking, payment history, and notification references while preserving existing booking records.
-
-9. Apply the musician video migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/006_musician_youtube_video.sql
-   ```
-
-   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/006_musician_youtube_video.sql`. It adds an optional YouTube video link to musician profiles.
-
-10. Apply the direct-payment booking migration:
-
-   ```sh
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/007_direct_booking_payments.sql
-   ```
-
-   In PowerShell, run `psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f backend/migrations/007_direct_booking_payments.sql`.
-   This moves legacy accepted/payment-waiting bookings to confirmed and restricts new booking statuses to the direct booking lifecycle. Historical payment tables and records are retained but are no longer used by the booking workflow.
-
-11. Start the API with `npm run dev`. The health check at `/api/health` verifies the PostgreSQL connection.
+   Repeat the command with each numbered migration in order, ending with `008_reset_to_teacher_approved_erd.sql`. Do not use a Railway connection for local setup.
+5. From `backend/`, run `npm run dev`. The health check at `/api/health` verifies the PostgreSQL connection.
 
 Set `FRONTEND_ORIGIN` to the exact browser origin allowed to call the API. For local Vite development, use `http://localhost:5173`.
 
@@ -77,33 +28,35 @@ Create the first administrator only after applying the schema. Supply the values
 PowerShell:
 
 ```powershell
-$env:ADMIN_NAME = "Musibanda Administrator"
+$env:ADMIN_FIRST_NAME = "Musibanda"
+$env:ADMIN_LAST_NAME = "Administrator"
 $env:ADMIN_EMAIL = "admin@gmail.com"
-$env:ADMIN_PHONE = "+639171234567"
+$env:ADMIN_CONTACT_NUMBER = "+639171234567"
 $env:ADMIN_PASSWORD = Read-Host "Administrator password"
 npm run admin:create
 ```
 
-The command requires 8–64 characters, matching customer and musician passwords, hashes the password with bcrypt, and inserts an administrator account. Enter `12345678` at the password prompt if using the requested demo credentials. The password is not stored in the repository.
+`ADMIN_MIDDLE_NAME` is optional. The command requires an 8–64 character password, hashes it with bcrypt, and inserts an administrator account.
 
 ## API routes
 
-- `POST /api/auth/register` — create a customer or musician account; public registration cannot grant administrator role.
-- `POST /api/auth/login` — authenticate and issue an HTTP-only session cookie.
-- `POST /api/auth/change-password` — authenticated current-password check, bcrypt hash update, and revocation of the account's other sessions. Registration and password changes allow 8–64 characters without requiring a particular mix of letters, numbers, or symbols.
+- `POST /api/auth/register` — create a customer or musician account with separate first, optional middle, and last names; public registration cannot grant administrator role.
+- `POST /api/auth/login` — authenticate and issue an HTTP-only cookie for a server-side session.
+- `PATCH /api/auth/profile` — update the authenticated account's names and contact number.
+- `POST /api/auth/change-password` — verify the current password, update the bcrypt hash, and revoke the account's other sessions while preserving the current session.
 - `GET /api/auth/me` — return the current authenticated account.
-- `POST /api/auth/logout` — revoke the current session.
+- `POST /api/auth/logout` — revoke the current server-side session and clear its browser cookie.
 - `GET /api/bookings/mine` — return only the authenticated customer's bookings or the authenticated musician's assigned bookings.
-- `POST /api/bookings` — create a customer booking request using the musician's saved starting price, event schedule, combined location, and notes. Legacy venue columns are populated with compatible defaults.
+- `POST /api/bookings` — create a customer booking request with event date, start time, duration, separate address fields, and optional event details.
 - `PATCH /api/bookings/:id/status` — musician accepts/rejects a pending request or marks a past confirmed performance completed.
-- `PATCH /api/bookings/:id/cancel` — customer cancels their own unconfirmed booking.
-- `GET /api/notifications/mine` — return the authenticated customer's or musician's notifications, including an upcoming-performance reminder within 24 hours.
-- `POST /api/profile-image` — authenticated multipart upload using the `image` field; JPG, PNG, and WebP files up to 5 MB are decoded, resized, and stored as WebP. Musician images update `musician_profiles`; other account images update `users`.
-- `/uploads/profile-images/*` — public read-only access to processed profile images. Local development defaults to `backend/uploads`; set `UPLOAD_DIR` to the mounted persistent volume path in production.
-- `/api/musicians/*` — authenticated musician listing and profile endpoints. Public listings and detail responses include only complete profiles (stage/band name, bio, at least one genre, and city). Search filters support PSGC location codes, multiple genres, event type, and price range. Listing responses exclude account email and phone; musician profile edits are limited to the authenticated musician's own profile and may include an optional YouTube video URL.
-- `/api/admin/*` — administrator-only dashboard, users, musicians, bookings, and notification routes.
+- `PATCH /api/bookings/:id/cancel` — customer cancels their own pending booking.
+- `GET /api/notifications/mine` — derive reminders for confirmed performances scheduled within the next 24 hours; nothing is persisted or marked read.
+- `POST /api/profile-image` — musician-only image upload; JPG, PNG, and WebP files up to 5 MB are resized and stored as WebP in `UPLOAD_DIR`.
+- `/uploads/profile-images/*` — public read-only access to processed musician profile images.
+- `/api/musicians/*` — authenticated musician listing and profile endpoints. Public listings include only complete profiles. Search supports separate city/municipality and province text, multiple genres, event type, and price range.
+- `/api/admin/*` — administrator-only dashboard, users, musicians, and bookings.
 
-Sessions are random opaque tokens stored as SHA-256 hashes in PostgreSQL. Cookies are HTTP-only and `SameSite=Lax` in development. Production cookies use `SameSite=None; Secure` so browsers can send the session to a separately hosted frontend/API; configure `FRONTEND_ORIGIN` to the exact HTTPS frontend origin and `VITE_API_URL` to the HTTPS API base ending in `/api`. Sign-in is limited to 20 attempts per 15 minutes, and authenticated password changes are limited to 5 attempts per 15 minutes. Registration, session checks, and logout are not counted by the sign-in limiter. Invalid credentials and a temporarily limited sign-in both use the same generic message. Requests use parameterized SQL and backend validation.
+Authentication uses random 32-byte opaque tokens in HTTP-only cookies; only SHA-256 token hashes are stored in the `sessions` supporting table. Middleware checks the stored hash, expiry, and active account status on each request. Registration sessions last 7 days, ordinary sign-ins last 8 hours, and “Remember me” sessions last 30 days. Logout deletes the current session row, and password changes revoke the account's other sessions. Cookies use `SameSite=Lax` by default and `SameSite=None; Secure` for production or an HTTPS frontend; configure `FRONTEND_ORIGIN` to the exact HTTPS frontend origin and `VITE_API_URL` to the HTTPS API base ending in `/api`. Sign-in is limited to 20 attempts per 15 minutes; password changes are limited to 5 attempts per 15 minutes.
 
 ## Tests and build
 
@@ -112,10 +65,20 @@ npm test
 npm run build
 ```
 
-Booking requests require an active musician profile with a starting price, which is saved as a performance-fee reference. When a musician accepts a pending request, the booking is confirmed after the overlap check. Customers and musicians arrange and settle payment directly with each other outside Musibanda, using a method they agree on such as cash, e-wallet, or bank transfer. The platform does not collect payment details, calculate a deposit, or verify transfers. Customers may cancel pending requests; confirmed bookings are managed directly by the customer and musician. In-app booking notifications are stored in the existing notifications table; email notifications are not configured.
+Booking requests require an active musician profile with a positive starting price. Customers and musicians arrange payment directly outside Musibanda; the platform does not collect payment details, calculate a deposit, or verify transfers. Booking status remains visible on booking pages. Since the approved schema has no notifications table, event-notification history, read/unread state, and admin announcements are unavailable; the reminder panel derives imminent confirmed performances from `bookings`. Non-musician account images are not supported because the approved `users` table has no image field.
 
-The tests cover booking input validation and transitions, authentication, registration password rules, musician profile validation, and administrator authorization. Apply migrations `001` through `007` in order before using the current booking workflow.
+## Railway deployment
 
-## Railway
+Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, `NODE_ENV=production`, and `UPLOAD_DIR` in backend service variables. For musician images, mount a Railway Volume at `/data` and set `UPLOAD_DIR=/data`. Deploy the backend with `npm run build` and `npm start`; configure frontend `VITE_API_URL` at build time with the deployed API base URL ending in `/api`.
 
-Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, `NODE_ENV=production`, and `UPLOAD_DIR` in backend service variables. For example, mount a Railway Volume at `/data` and set `UPLOAD_DIR=/data` so profile images survive deploys and restarts. Uploads fail explicitly in production if `UPLOAD_DIR` is unset. Deploy the backend with `npm run build` and `npm start`. For a new Railway database, apply migrations `001` through `007`; for an existing database, apply any missing migrations in order. Configure frontend `VITE_API_URL` at build time with the deployed API base URL ending in `/api`.
+### Approved destructive ERD reset
+
+Migration `008_reset_to_teacher_approved_erd.sql` permanently drops legacy tables and records, then creates the three ERD tables plus `sessions` as a technical authentication-support table. It creates no payments, notifications, user-image table, or migration ledger, and refuses to run if `public.musibanda_migration_history` exists; it will not modify or delete that table. Migrations `001` through `007` remain unchanged as history. **Do not run migration 008 until the exact Railway target and backup are confirmed and final approval is given.**
+
+Once approved, select Railway project `spectacular-contentment` → environment `production` → service `Postgres`, confirm its database is `railway`, arrange a backup, and privately set `DATABASE_URL` to that service's connection string. From `backend/`, apply exactly once with:
+
+```powershell
+psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f migrations\008_reset_to_teacher_approved_erd.sql
+```
+
+The migration runs in a transaction, checks that `current_database()` equals `railway`, refuses to run again if the ERD schema already exists, aborts if `public.musibanda_migration_history` exists, and rolls back if any other public tables remain after the reset. The expected public tables are the three ERD tables plus `sessions`. The database-name check does not independently prove the Railway project, environment, or service, so verify the selected Railway target before setting `DATABASE_URL`. This repository uses manually applied SQL files and has no migration runner or database tracking table; record successful application of `008` in the Railway deployment/change record.

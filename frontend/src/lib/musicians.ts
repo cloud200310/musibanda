@@ -32,10 +32,8 @@ export type MusicianProfile = {
   stage_name: string
   bio: string
   genres: string[]
-  city: string
-  region_code: string | null
-  province_code: string | null
-  city_municipality_code: string | null
+  city_municipality: string | null
+  province: string | null
   starting_price: string | null
   event_types: string[]
   profile_image_url: string | null

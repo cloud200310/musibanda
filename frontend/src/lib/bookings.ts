@@ -6,33 +6,28 @@ export type BookingStatus =
   | 'cancelled'
 
 export type Booking = {
-  id: string
+  booking_id: string
+  customer_id: string
+  musician_id: string
   event_date: string
-  event_type: string
-  event_name: string
-  event_duration_minutes: number
-  guest_count: number
-  event_description: string
-  venue_name: string
-  venue_address: string
-  city: string
+  start_time: string
+  duration: string
+  street: string
+  barangay: string
+  city_municipality: string
   province: string
-  postal_code: string
-  map_url: string
-  venue_type: 'indoor' | 'outdoor'
-  venue_instructions: string
-  location: string
-  notes: string
+  postal_code: string | null
+  event_type: string | null
+  event_details: string | null
   status: BookingStatus
-  amount: string
-  additional_charges: string
   created_at: string
   customer_name?: string
   customer_email?: string
-  customer_phone?: string
+  customer_contact_number?: string | null
   musician_name?: string
   musician_genres?: string[]
-  musician_city?: string
+  musician_city_municipality?: string | null
+  musician_province?: string | null
   musician_profile_image_url?: string | null
 }
 
@@ -66,4 +61,21 @@ export function formatBookingDate(value: string) {
   return Number.isNaN(date.getTime())
     ? 'Date unavailable'
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
+export function formatBookingSchedule(date: string, time: string) {
+  const parsed = new Date(`${date.slice(0, 10)}T${time.slice(0, 5)}:00+08:00`)
+  return Number.isNaN(parsed.getTime())
+    ? 'Date unavailable'
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed)
+}
+
+export function formatBookingAddress(booking: Pick<Booking, 'street' | 'barangay' | 'city_municipality' | 'province' | 'postal_code'>) {
+  return [
+    booking.street,
+    booking.barangay,
+    booking.city_municipality,
+    booking.province,
+    booking.postal_code,
+  ].filter(Boolean).join(', ')
 }

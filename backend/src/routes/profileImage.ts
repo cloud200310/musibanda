@@ -25,6 +25,16 @@ const upload = multer({
 })
 
 router.post('/', (req, res, next) => {
+  const user = req.user
+  if (!user) {
+    res.status(401).json({ message: 'Please sign in to continue.' })
+    return
+  }
+  if (user.role !== 'musician') {
+    res.status(403).json({ message: 'Profile images are only supported on musician profiles.' })
+    return
+  }
+
   upload.single('image')(req, res, async (uploadError) => {
     if (uploadError instanceof multer.MulterError) {
       const tooLarge = uploadError.code === 'LIMIT_FILE_SIZE'
@@ -42,11 +52,6 @@ router.post('/', (req, res, next) => {
       return
     }
 
-    const user = req.user
-    if (!user) {
-      res.status(401).json({ message: 'Please sign in to continue.' })
-      return
-    }
     if (!req.file) {
       res.status(400).json({ message: 'Choose an image to upload.' })
       return
@@ -82,21 +87,13 @@ router.post('/', (req, res, next) => {
       await writeFile(imagePath, optimizedImage, { flag: 'wx' })
       savedImagePath = imagePath
 
-      const result = user.role === 'musician'
-        ? await pool.query(
-            `UPDATE musician_profiles
-             SET profile_image_url = $2, updated_at = NOW()
-             WHERE user_id = $1
-             RETURNING user_id`,
-            [user.id, profileImageUrl],
-          )
-        : await pool.query(
-            `UPDATE users
-             SET profile_image_url = $2, updated_at = NOW()
-             WHERE id = $1
-             RETURNING id`,
-            [user.id, profileImageUrl],
-          )
+      const result = await pool.query(
+        `UPDATE musician_profiles
+         SET profile_image_url = $2, updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING user_id`,
+        [user.id, profileImageUrl],
+      )
 
       if (!result.rows[0]) {
         await unlink(imagePath)

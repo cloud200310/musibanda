@@ -1,21 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Play } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
-import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import ProfileImageUpload from '../../components/ProfileImageUpload'
 import { apiRequest, uploadProfileImage } from '../../lib/api'
 import { eventCategories } from '../../lib/events'
-import type { PhilippineLocationSelection } from '../../lib/philippineLocations'
 import { musicGenres, type MusicianProfile } from '../../lib/musicians'
 
 type ProfileForm = {
   stageName: string
   bio: string
   genres: string[]
-  city: string
-  regionCode: string
-  provinceCode: string
-  cityMunicipalityCode: string
+  cityMunicipality: string
+  province: string
   startingPrice: string
   youtubeVideoUrl: string
   eventTypes: string[]
@@ -26,10 +22,8 @@ const emptyProfile: ProfileForm = {
   stageName: '',
   bio: '',
   genres: [],
-  city: '',
-  regionCode: '',
-  provinceCode: '',
-  cityMunicipalityCode: '',
+  cityMunicipality: '',
+  province: '',
   startingPrice: '',
   youtubeVideoUrl: '',
   eventTypes: [],
@@ -41,10 +35,8 @@ function toProfileForm(profile: MusicianProfile): ProfileForm {
     stageName: profile.stage_name,
     bio: profile.bio,
     genres: profile.genres,
-    city: profile.city,
-    regionCode: profile.region_code ?? '',
-    provinceCode: profile.province_code ?? '',
-    cityMunicipalityCode: profile.city_municipality_code ?? '',
+    cityMunicipality: profile.city_municipality ?? '',
+    province: profile.province ?? '',
     startingPrice: profile.starting_price ?? '',
     youtubeVideoUrl: profile.youtube_video_url ?? '',
     eventTypes: profile.event_types,
@@ -63,7 +55,7 @@ export default function MusicianProfileEditor() {
   const missingRequiredFields = [
     !form.stageName.trim() ? 'Stage or band name' : '',
     form.genres.length === 0 ? 'At least one music genre' : '',
-    !form.city.trim() ? 'City or municipality' : '',
+    !form.cityMunicipality.trim() ? 'City or municipality' : '',
   ].filter((field) => field !== '')
 
   useEffect(() => {
@@ -104,10 +96,8 @@ export default function MusicianProfileEditor() {
           stageName: form.stageName.trim(),
           bio: form.bio.trim(),
           genres: form.genres,
-          city: form.city.trim(),
-          regionCode: form.regionCode || null,
-          provinceCode: form.provinceCode || null,
-          cityMunicipalityCode: form.cityMunicipalityCode || null,
+          cityMunicipality: form.cityMunicipality.trim() || null,
+          province: form.province.trim() || null,
           startingPrice: form.startingPrice === '' ? null : Number(form.startingPrice),
           eventTypes: form.eventTypes,
           youtubeVideoUrl: form.youtubeVideoUrl.trim() || null,
@@ -162,35 +152,28 @@ export default function MusicianProfileEditor() {
           {success && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">{success}</p>}
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="text-sm font-semibold text-slate-200">Stage or band name
-              <input required minLength={2} maxLength={120} value={form.stageName} onChange={(event) => setForm({ ...form, stageName: event.target.value })} placeholder={user?.fullName ?? 'Your performer name'} className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+              <input required minLength={2} maxLength={150} value={form.stageName} onChange={(event) => setForm({ ...form, stageName: event.target.value })} placeholder={user ? `${user.firstName} ${user.lastName}` : 'Your performer name'} className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
             </label>
             <label className="text-sm font-semibold text-slate-200">Starting price (PHP)
-              <input type="number" min="0" max="100000000" step="0.01" value={form.startingPrice} onChange={(event) => setForm({ ...form, startingPrice: event.target.value })} placeholder="Leave blank if not set" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+              <input type="number" min="0" max="99999999.99" step="0.01" value={form.startingPrice} onChange={(event) => setForm({ ...form, startingPrice: event.target.value })} placeholder="Leave blank if not set" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
             </label>
           </div>
           <ProfileImageUpload
             key={form.profileImageUrl}
             imageUrl={form.profileImageUrl || null}
-            name={form.stageName || user?.fullName || 'Musician'}
+            name={form.stageName || (user ? `${user.firstName} ${user.lastName}` : 'Musician')}
             deferUpload
             disabled={saving}
             onFileSelected={setSelectedImageFile}
           />
-          <PhilippineLocationPicker
-            value={{
-              regionCode: form.regionCode,
-              provinceCode: form.provinceCode,
-              cityMunicipalityCode: form.cityMunicipalityCode,
-              city: form.city,
-            }}
-            onChange={(location: PhilippineLocationSelection) => setForm({
-              ...form,
-              city: location.city,
-              regionCode: location.regionCode,
-              provinceCode: location.provinceCode,
-              cityMunicipalityCode: location.cityMunicipalityCode,
-            })}
-          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="text-sm font-semibold text-slate-200">City or municipality
+              <input maxLength={100} value={form.cityMunicipality} onChange={(event) => setForm({ ...form, cityMunicipality: event.target.value })} placeholder="City or municipality" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+            </label>
+            <label className="text-sm font-semibold text-slate-200">Province <span className="font-normal text-slate-400">(optional)</span>
+              <input maxLength={100} value={form.province} onChange={(event) => setForm({ ...form, province: event.target.value })} placeholder="Province" className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
+            </label>
+          </div>
           <label className="block text-sm font-semibold text-slate-200">Short biography
             <textarea maxLength={2000} rows={4} value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} placeholder="Tell customers about your sound and experience." className="mt-2 w-full resize-y rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm leading-6 text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
           </label>

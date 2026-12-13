@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  Bell, CalendarDays, LayoutDashboard, LogOut, Menu, Music2, Settings, Users, UserRound, X,
+  CalendarDays, LayoutDashboard, LogOut, Menu, Music2, Settings, Users, UserRound, X,
 } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import { getAssetUrl } from '../../lib/api'
+import { getUserDisplayName } from '../../lib/users'
 import BrandLogo from '../BrandLogo'
 
 const navItems = [
@@ -13,7 +14,6 @@ const navItems = [
   { label: 'Manage Musicians', to: '/admin/musicians', icon: Music2 },
   { label: 'Manage Customers', to: '/admin/customers', icon: UserRound },
   { label: 'Manage Bookings', to: '/admin/bookings', icon: CalendarDays },
-  { label: 'Notifications', to: '/admin/notifications', icon: Bell },
   { label: 'My Profile', to: '/account/profile', icon: UserRound },
   { label: 'Account Settings', to: '/account/settings', icon: Settings },
 ]
@@ -23,6 +23,7 @@ export default function AdminLayout() {
   const [logoutError, setLogoutError] = useState('')
   const { user, logout } = useAuth()
   const avatarUrl = getAssetUrl(user?.profileImageUrl)
+  const displayName = user ? getUserDisplayName(user) : ''
   const navigate = useNavigate()
 
   async function handleLogout() {
@@ -81,9 +82,9 @@ export default function AdminLayout() {
           </button>
           <div className="hidden text-sm font-medium text-slate-400 md:block">Administrator workspace</div>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-sm font-semibold text-slate-200 sm:block">{user?.fullName}</span>
+            <span className="hidden text-sm font-semibold text-slate-200 sm:block">{displayName}</span>
             <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-blue-900 text-sm font-bold text-blue-200">
-              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : user?.fullName.charAt(0).toUpperCase()}
+              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : displayName.charAt(0).toUpperCase()}
             </span>
           </div>
         </header>

@@ -4,53 +4,35 @@ import { test } from 'node:test'
 import app from '../app.js'
 import { profileSchema, searchSchema } from './musicians.js'
 
-test('musician search validates hierarchical locations, multiple genres, and price ranges', () => {
+test('musician search validates separate locations, multiple genres, and price ranges', () => {
   const validFilters = searchSchema.safeParse({
-    regionCode: '010000000',
-    provinceCode: '012800000',
-    cityMunicipalityCode: '012801000',
+    cityMunicipality: 'Davao City',
+    province: 'Davao del Sur',
     genres: 'Jazz,Rock',
     minPrice: '500',
     maxPrice: '5000',
   })
   assert.equal(validFilters.success, true)
 
-  const invalidLocation = searchSchema.safeParse({
-    regionCode: '010000000',
-    provinceCode: '022000000',
-    cityMunicipalityCode: '020901000',
-  })
-  assert.equal(invalidLocation.success, false)
-  assert.equal(searchSchema.safeParse({
-    regionCode: '130000000',
-    cityMunicipalityCode: '137606000',
-  }).success, true)
-
   const invalidPriceRange = searchSchema.safeParse({ minPrice: '5000', maxPrice: '500' })
   assert.equal(invalidPriceRange.success, false)
+  assert.equal(searchSchema.safeParse({ genres: 'Jazz,Jazz' }).success, false)
 })
 
-test('musician profile validation accepts official codes and rejects mismatched location hierarchy', () => {
+test('musician profile validation accepts separate city and province fields', () => {
   const profile = {
     stageName: 'Test band',
     bio: 'A test profile',
     genres: ['Jazz'],
-    city: 'Adams',
-    regionCode: '010000000',
-    provinceCode: '012800000',
-    cityMunicipalityCode: '012801000',
+    cityMunicipality: 'Adams',
+    province: 'Ilocos Norte',
     startingPrice: null,
     eventTypes: [],
   }
   assert.equal(profileSchema.safeParse(profile).success, true)
-  assert.equal(profileSchema.safeParse({ ...profile, cityMunicipalityCode: '020901000' }).success, false)
-  assert.equal(profileSchema.safeParse({
-    ...profile,
-    city: 'Pateros',
-    regionCode: '130000000',
-    provinceCode: null,
-    cityMunicipalityCode: '137606000',
-  }).success, true)
+  assert.equal(profileSchema.safeParse({ ...profile, cityMunicipality: null }).success, true)
+  assert.equal(profileSchema.safeParse({ ...profile, cityMunicipality: '' }).success, false)
+  assert.equal(profileSchema.safeParse({ ...profile, stageName: 'x'.repeat(151) }).success, false)
 })
 
 test('musician profile price accepts numeric values and rejects strings or negative amounts', () => {
@@ -58,10 +40,8 @@ test('musician profile price accepts numeric values and rejects strings or negat
     stageName: 'Test band',
     bio: 'A test profile',
     genres: ['Jazz'],
-    city: 'Adams',
-    regionCode: '010000000',
-    provinceCode: '012800000',
-    cityMunicipalityCode: '012801000',
+    cityMunicipality: 'Adams',
+    province: 'Ilocos Norte',
     eventTypes: [],
   }
   assert.equal(profileSchema.safeParse({ ...profile, startingPrice: 1250.5 }).success, true)
@@ -74,7 +54,8 @@ test('musician profiles accept and normalize YouTube video links only', () => {
     stageName: 'Test band',
     bio: 'A test profile',
     genres: ['Jazz'],
-    city: 'Adams',
+    cityMunicipality: 'Adams',
+    province: 'Ilocos Norte',
     eventTypes: [],
     startingPrice: null,
   }

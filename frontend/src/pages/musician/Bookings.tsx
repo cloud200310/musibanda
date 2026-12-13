@@ -4,13 +4,15 @@ import BookingNotifications from '../../components/booking/BookingNotifications'
 import { apiRequest } from '../../lib/api'
 import {
   bookingStatusStyles,
+  formatBookingAddress,
   formatBookingDate,
-  pesoFormatter,
+  formatBookingSchedule,
   type Booking,
 } from '../../lib/bookings'
 
 function eventHasEnded(booking: Booking) {
-  return new Date(booking.event_date).getTime() + booking.event_duration_minutes * 60_000 <= Date.now()
+  const eventStart = new Date(`${booking.event_date.slice(0, 10)}T${booking.start_time.slice(0, 5)}:00+08:00`)
+  return eventStart.getTime() + Number(booking.duration) * 60 * 60_000 <= Date.now()
 }
 
 export default function MusicianBookings() {
@@ -42,11 +44,11 @@ export default function MusicianBookings() {
   }, [refreshKey])
 
   async function updateBooking(booking: Booking, action: 'accept' | 'reject' | 'complete') {
-    setActionId(booking.id)
+    setActionId(booking.booking_id)
     setError('')
     setNotice('')
     try {
-      await apiRequest(`/bookings/${booking.id}/status`, {
+      await apiRequest(`/bookings/${booking.booking_id}/status`, {
         method: 'PATCH',
         body: { action },
       })
@@ -83,11 +85,11 @@ export default function MusicianBookings() {
         ) : (
           <div className="mt-8 space-y-4">
             {bookings.map((booking) => (
-              <article key={booking.id} className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-6">
+              <article key={booking.booking_id} className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">{booking.event_name}</p>
-                    <h2 className="mt-1 text-xl font-bold text-white">{booking.event_type}</h2>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">{booking.event_type || 'Booking request'}</p>
+                    <h2 className="mt-1 text-xl font-bold text-white">{booking.event_type || 'Event details'}</h2>
                     <p className="mt-1 text-sm text-slate-400">Requested {formatBookingDate(booking.created_at)}</p>
                   </div>
                   <span className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${bookingStatusStyles[booking.status]}`}>
@@ -104,33 +106,28 @@ export default function MusicianBookings() {
                     <a href={`mailto:${booking.customer_email}`} className="mt-2 flex items-center gap-2 break-all text-sm text-slate-400 transition hover:text-blue-300">
                       <Mail size={15} className="shrink-0" /> {booking.customer_email}
                     </a>
-                    <a href={`tel:${booking.customer_phone}`} className="mt-2 flex items-center gap-2 text-sm text-slate-400 transition hover:text-blue-300">
-                      <Phone size={15} className="shrink-0" /> {booking.customer_phone}
+                    <a href={booking.customer_contact_number ? `tel:${booking.customer_contact_number}` : undefined} className="mt-2 flex items-center gap-2 text-sm text-slate-400 transition hover:text-blue-300">
+                      <Phone size={15} className="shrink-0" /> {booking.customer_contact_number || 'No contact number provided'}
                     </a>
                   </section>
 
                   <section className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4">
                       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><CalendarDays size={15} /> Date and time</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-200">{formatBookingDate(booking.event_date)}</p>
+                      <p className="mt-2 text-sm font-semibold text-slate-200">{formatBookingSchedule(booking.event_date, booking.start_time)}</p>
                     </div>
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Performance</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-200">{booking.event_duration_minutes / 60} hours · {booking.guest_count} guests</p>
+                      <p className="mt-2 text-sm font-semibold text-slate-200">{Number(booking.duration)} hours</p>
                     </div>
                     <div className="rounded-xl border border-[#303642] bg-[#111827] p-4 sm:col-span-2">
                       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400"><MapPin size={15} /> Performance Location</p>
-                      <p className="mt-2 font-semibold text-slate-200">{booking.location}</p>
-                      {booking.map_url && <a href={booking.map_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-blue-300 hover:text-blue-200">Open map <MapPin size={13} /></a>}
-                    </div>
-                    <div className="rounded-xl border border-[#303642] bg-[#111827] p-4 sm:col-span-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Performance fee reference</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-200">{pesoFormatter.format(Number(booking.amount))}</p>
+                      <p className="mt-2 font-semibold text-slate-200">{formatBookingAddress(booking)}</p>
                     </div>
                   </section>
                 </div>
 
-                {booking.event_description && <p className="mt-4 rounded-xl border border-[#303642] bg-[#111827] p-4 text-sm leading-6 text-slate-300"><span className="font-semibold text-slate-200">Event details: </span>{booking.event_description}</p>}
+                {booking.event_details && <p className="mt-4 rounded-xl border border-[#303642] bg-[#111827] p-4 text-sm leading-6 text-slate-300"><span className="font-semibold text-slate-200">Event details: </span>{booking.event_details}</p>}
                 <section className="mt-4 rounded-xl border border-[#303642] bg-[#111827] p-4">
                   <h3 className="text-sm font-bold text-white">Payment arrangements</h3>
                   <p className="mt-2 text-sm leading-6 text-slate-400">Payment is arranged and settled directly between you and the customer outside Musibanda. Agree on a method such as cash, e-wallet, or bank transfer directly with them.</p>
@@ -138,12 +135,12 @@ export default function MusicianBookings() {
 
                 {booking.status === 'pending' && (
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <button type="button" disabled={actionId === booking.id} onClick={() => void updateBooking(booking, 'accept')} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"><Check size={16} />Accept request</button>
-                    <button type="button" disabled={actionId === booking.id} onClick={() => void updateBooking(booking, 'reject')} className="inline-flex items-center gap-2 rounded-xl border border-rose-900 px-4 py-2.5 text-sm font-bold text-rose-200 transition hover:bg-rose-950/40 disabled:opacity-50"><X size={16} />Decline</button>
+                    <button type="button" disabled={actionId === booking.booking_id} onClick={() => void updateBooking(booking, 'accept')} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"><Check size={16} />Accept request</button>
+                    <button type="button" disabled={actionId === booking.booking_id} onClick={() => void updateBooking(booking, 'reject')} className="inline-flex items-center gap-2 rounded-xl border border-rose-900 px-4 py-2.5 text-sm font-bold text-rose-200 transition hover:bg-rose-950/40 disabled:opacity-50"><X size={16} />Decline</button>
                   </div>
                 )}
                 {booking.status === 'confirmed' && eventHasEnded(booking) && (
-                  <button type="button" disabled={actionId === booking.id} onClick={() => void updateBooking(booking, 'complete')} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500 disabled:opacity-50"><Check size={16} />Mark performance completed</button>
+                  <button type="button" disabled={actionId === booking.booking_id} onClick={() => void updateBooking(booking, 'complete')} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-500 disabled:opacity-50"><Check size={16} />Mark performance completed</button>
                 )}
               </article>
             ))}

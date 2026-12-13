@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronDown, ChevronUp, ExternalLink, MapPin, Music2, X } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, MapPin, Music2, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import BookingNotifications from '../../components/booking/BookingNotifications'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import {
   bookingStatusStyles,
-  formatBookingDate,
-  pesoFormatter,
+  formatBookingAddress,
+  formatBookingSchedule,
   type Booking,
 } from '../../lib/bookings'
 
@@ -42,12 +42,12 @@ export default function CustomerBookings() {
   }, [refreshKey])
 
   async function cancelBooking(booking: Booking) {
-    if (!window.confirm(`Cancel the booking request for ${booking.event_name}?`)) return
-    setCancellingId(booking.id)
+    if (!window.confirm(`Cancel the booking request for ${booking.event_type ?? 'this event'}?`)) return
+    setCancellingId(booking.booking_id)
     setError('')
     try {
-      await apiRequest(`/bookings/${booking.id}/cancel`, { method: 'PATCH' })
-      setNotice('Booking cancelled. If you already arranged payment, contact the musician directly.')
+      await apiRequest(`/bookings/${booking.booking_id}/cancel`, { method: 'PATCH' })
+      setNotice('Booking cancelled.')
       setRefreshKey((key) => key + 1)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not cancel this booking.')
@@ -77,12 +77,10 @@ export default function CustomerBookings() {
         ) : (
           <div className="mt-8 space-y-4">
             {bookings.map((booking) => {
-              const feeReference = Number(booking.amount)
-              const total = feeReference + Number(booking.additional_charges)
               const cancellable = booking.status === 'pending'
               const imageUrl = getAssetUrl(booking.musician_profile_image_url)
               return (
-                <article key={booking.id} className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-6">
+                <article key={booking.booking_id} className="rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-6">
                   <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-4">
                       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#111827]">
@@ -90,8 +88,8 @@ export default function CustomerBookings() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-blue-300">{booking.musician_name}</p>
-                        <h2 className="mt-1 truncate text-lg font-bold text-white">{booking.event_name}</h2>
-                        <p className="mt-1 text-sm text-slate-400">{booking.event_type} · {formatBookingDate(booking.event_date)}</p>
+                        <h2 className="mt-1 truncate text-lg font-bold text-white">{booking.event_type || 'Booking request'}</h2>
+                        <p className="mt-1 text-sm text-slate-400">{formatBookingSchedule(booking.event_date, booking.start_time)}</p>
                       </div>
                     </div>
                     <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${bookingStatusStyles[booking.status]}`}>
@@ -100,44 +98,33 @@ export default function CustomerBookings() {
                   </header>
 
                   <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
-                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Duration</span><span className="mt-1 block">{booking.event_duration_minutes / 60} hours</span></p>
-                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Event location</span><span className="mt-1 block">{booking.location}</span></p>
-                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Performance fee reference</span><span className="mt-1 block font-semibold text-white">{pesoFormatter.format(feeReference)}</span></p>
+                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300"><span className="block text-xs text-slate-500">Duration</span><span className="mt-1 block">{Number(booking.duration)} hours</span></p>
+                    <p className="rounded-xl border border-[#303642] bg-[#111827] p-3 text-slate-300 sm:col-span-2"><span className="block text-xs text-slate-500">Event location</span><span className="mt-1 block">{formatBookingAddress(booking)}</span></p>
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <button type="button" aria-expanded={Boolean(expanded[booking.id])} onClick={() => setExpanded((current) => ({ ...current, [booking.id]: !current[booking.id] }))} className="inline-flex items-center gap-2 rounded-xl border border-[#303642] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-blue-400 hover:text-blue-200">
-                      {expanded[booking.id] ? 'Hide details' : 'View booking details'}
-                      {expanded[booking.id] ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    <button type="button" aria-expanded={Boolean(expanded[booking.booking_id])} onClick={() => setExpanded((current) => ({ ...current, [booking.booking_id]: !current[booking.booking_id] }))} className="inline-flex items-center gap-2 rounded-xl border border-[#303642] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-blue-400 hover:text-blue-200">
+                      {expanded[booking.booking_id] ? 'Hide details' : 'View booking details'}
+                      {expanded[booking.booking_id] ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </button>
-                    {cancellable && <button type="button" disabled={cancellingId === booking.id} onClick={() => void cancelBooking(booking)} className="inline-flex items-center gap-2 rounded-xl border border-rose-900/70 px-4 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-950/40 disabled:opacity-50"><X size={15} />{cancellingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+                    {cancellable && <button type="button" disabled={cancellingId === booking.booking_id} onClick={() => void cancelBooking(booking)} className="inline-flex items-center gap-2 rounded-xl border border-rose-900/70 px-4 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-950/40 disabled:opacity-50"><X size={15} />{cancellingId === booking.booking_id ? 'Cancelling…' : 'Cancel booking'}</button>}
                   </div>
 
-                  {expanded[booking.id] && (
+                  {expanded[booking.booking_id] && (
                     <div className="mt-5 space-y-5 border-t border-[#303642] pt-5">
                       <section>
                         <h3 className="flex items-center gap-2 text-sm font-bold text-white"><CalendarDays size={16} className="text-blue-300" /> Event details</h3>
                         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                          <p className="text-slate-300"><span className="text-slate-500">Guests: </span>{booking.guest_count}</p>
-                          <p className="text-slate-300"><span className="text-slate-500">Performance: </span>{booking.event_duration_minutes / 60} hours</p>
-                          {booking.event_description && <p className="text-slate-300 sm:col-span-2">{booking.event_description}</p>}
+                          <p className="text-slate-300"><span className="text-slate-500">Date and time: </span>{formatBookingSchedule(booking.event_date, booking.start_time)}</p>
+                          <p className="text-slate-300"><span className="text-slate-500">Duration: </span>{Number(booking.duration)} hours</p>
+                          {booking.event_details && <p className="text-slate-300 sm:col-span-2">{booking.event_details}</p>}
                         </div>
                       </section>
                       <section>
                         <h3 className="flex items-center gap-2 text-sm font-bold text-white"><MapPin size={16} className="text-blue-300" /> Event Location</h3>
                         <div className="mt-3 rounded-xl border border-[#303642] bg-[#111827] p-4 text-sm text-slate-300">
-                          <p className="font-semibold text-white">{booking.location}</p>
-                          {booking.map_url && <a href={booking.map_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-blue-300 hover:text-blue-200">Open map <ExternalLink size={13} /></a>}
+                          <p className="font-semibold text-white">{formatBookingAddress(booking)}</p>
                         </div>
-                      </section>
-                      <section>
-                        <h3 className="text-sm font-bold text-white">Performance fee reference</h3>
-                        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                          <p className="text-slate-300">Performance fee reference <span className="float-right">{pesoFormatter.format(feeReference)}</span></p>
-                          <p className="text-slate-300">Additional charges <span className="float-right">{pesoFormatter.format(Number(booking.additional_charges))}</span></p>
-                          <p className="font-semibold text-white">Fee reference total <span className="float-right">{pesoFormatter.format(total)}</span></p>
-                        </div>
-                        <p className="mt-3 text-sm leading-6 text-slate-400">This is the musician’s saved starting-price reference. Payment is arranged and settled directly between you and the musician outside Musibanda, by cash, e-wallet, bank transfer, or another method you both agree on.</p>
                       </section>
                     </div>
                   )}

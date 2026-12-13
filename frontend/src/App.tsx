@@ -13,7 +13,6 @@ import Dashboard from './pages/admin/Dashboard'
 import Users from './pages/admin/Users'
 import Musicians from './pages/admin/Musicians'
 import Bookings from './pages/admin/Bookings'
-import Notifications from './pages/admin/Notifications'
 import BookMusician from './pages/customer/BookMusician'
 import BrowseMusicians from './pages/customer/BrowseMusicians'
 import CustomerBookings from './pages/customer/Bookings'
@@ -98,7 +97,6 @@ function ApplicationRoutes() {
             <Route path="customers" element={<Users roleFilter="customer" />} />
             <Route path="bookings" element={<Bookings />} />
             <Route path="payments" element={<Navigate to="/admin/bookings" replace />} />
-            <Route path="notifications" element={<Notifications />} />
           </Route>
         </Route>
         <Route path="*" element={<ComingSoonPage title="This page is not ready yet." message="We are building Musibanda one thoughtful step at a time." />} />

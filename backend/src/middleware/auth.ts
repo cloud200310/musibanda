@@ -5,11 +5,13 @@ import { pool } from '../db/pool.js'
 export type UserRole = 'admin' | 'customer' | 'musician'
 export type AuthenticatedUser = {
   id: string
-  fullName: string
+  firstName: string
+  middleName: string | null
+  lastName: string
   email: string
-  phone: string
+  contactNumber: string | null
   role: UserRole
-  isActive: boolean
+  accountStatus: 'active' | 'inactive'
   profileImageUrl: string | null
 }
 
@@ -43,31 +45,33 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return
   }
 
-  const tokenHash = hashSessionToken(token)
   try {
     const result = await pool.query(
-      `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.is_active,
-              COALESCE(p.profile_image_url, u.profile_image_url) AS profile_image_url
+      `SELECT u.user_id, u.first_name, u.middle_name, u.last_name, u.email,
+              u.contact_number, u.role, u.account_status,
+              p.profile_image_url
        FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       LEFT JOIN musician_profiles p ON p.user_id = u.id
+       JOIN users u ON u.user_id = s.user_id
+       LEFT JOIN musician_profiles p ON p.user_id = u.user_id
        WHERE s.token_hash = $1 AND s.expires_at > NOW()`,
-      [tokenHash],
+      [hashSessionToken(token)],
     )
     const row = result.rows[0]
-    if (!row || !row.is_active) {
+    if (!row || row.account_status !== 'active') {
       res.clearCookie('musibanda_session', sessionCookieOptions())
       res.status(401).json({ message: 'Please sign in to continue.' })
       return
     }
 
     req.user = {
-      id: row.id,
-      fullName: row.full_name,
+      id: row.user_id,
+      firstName: row.first_name,
+      middleName: row.middle_name,
+      lastName: row.last_name,
       email: row.email,
-      phone: row.phone,
+      contactNumber: row.contact_number,
       role: row.role,
-      isActive: row.is_active,
+      accountStatus: row.account_status,
       profileImageUrl: row.profile_image_url,
     }
     next()

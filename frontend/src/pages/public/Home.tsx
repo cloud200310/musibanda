@@ -18,11 +18,9 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react'
-import PhilippineLocationPicker from '../../components/PhilippineLocationPicker'
 import SearchableMultiSelect from '../../components/SearchableMultiSelect'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import { eventCategories, getBrowseMusiciansUrl } from '../../lib/events'
-import { emptyPhilippineLocation, type PhilippineLocationSelection } from '../../lib/philippineLocations'
 import { musicGenres, type MusicianProfile } from '../../lib/musicians'
 
 const genres: { name: string; caption: string; icon: LucideIcon }[] = [
@@ -66,7 +64,8 @@ const benefits = [
 
 function Home() {
   const [query, setQuery] = useState('')
-  const [location, setLocation] = useState<PhilippineLocationSelection>(emptyPhilippineLocation)
+  const [cityMunicipality, setCityMunicipality] = useState('')
+  const [province, setProvince] = useState('')
   const [selectedGenres, setSelectedGenres] = useState<string[]>([])
   const [eventType, setEventType] = useState('')
   const [featuredResult, setFeaturedResult] = useState<{
@@ -105,10 +104,8 @@ function Home() {
     event.preventDefault()
     navigate(getBrowseMusiciansUrl({
       search: query,
-      location: location.city,
-      regionCode: location.regionCode,
-      provinceCode: location.provinceCode,
-      cityMunicipalityCode: location.cityMunicipalityCode,
+      cityMunicipality,
+      province,
       genres: selectedGenres.join(','),
       event: eventType,
     }))
@@ -172,8 +169,13 @@ function Home() {
                   className="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
                 />
               </label>
-              <div className="border-t border-white/10 px-3 py-3 sm:col-span-2">
-                <PhilippineLocationPicker value={location} onChange={setLocation} />
+              <div className="grid gap-3 border-t border-white/10 px-3 py-3 sm:col-span-2 sm:grid-cols-2">
+                <label className="text-xs font-semibold text-slate-300">City or municipality
+                  <input value={cityMunicipality} onChange={(event) => setCityMunicipality(event.target.value)} maxLength={100} placeholder="Any city or municipality" className="mt-2 w-full rounded-xl border border-white/10 bg-[#111827] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500" />
+                </label>
+                <label className="text-xs font-semibold text-slate-300">Province
+                  <input value={province} onChange={(event) => setProvince(event.target.value)} maxLength={100} placeholder="Any province" className="mt-2 w-full rounded-xl border border-white/10 bg-[#111827] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500" />
+                </label>
               </div>
               <div className="px-3 py-2">
                 <SearchableMultiSelect
@@ -348,7 +350,7 @@ function Home() {
                         </span>
                       </div>
                       <div className="p-5">
-                        <p className="text-xs font-semibold text-blue-300">{musician.city}</p>
+                        <p className="text-xs font-semibold text-blue-300">{[musician.city_municipality, musician.province].filter(Boolean).join(', ')}</p>
                         <h3 className="mt-2 truncate text-lg font-bold text-white">{musician.stage_name}</h3>
                         <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-slate-400">
                           {musician.bio || 'Discover this performer on Musibanda.'}

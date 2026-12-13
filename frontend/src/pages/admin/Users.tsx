@@ -7,11 +7,13 @@ import { formatDate } from '../../components/admin/formatDate'
 
 type UserRecord = {
   id: string
-  full_name: string
+  first_name: string
+  middle_name: string | null
+  last_name: string
   email: string
-  phone: string
+  contact_number: string | null
   role: AccountRole
-  is_active: boolean
+  account_status: 'active' | 'inactive'
   created_at: string
   stage_name: string | null
 }
@@ -20,15 +22,17 @@ type UserDetails = UserRecord & {
   profile_image_url: string | null
   bio: string | null
   genres: string[] | null
-  city: string | null
-  region_code: string | null
-  province_code: string | null
-  city_municipality_code: string | null
+  city_municipality: string | null
+  province: string | null
   starting_price: string | null
   event_types: string[] | null
 }
 
-type UserUpdate = Partial<Pick<UserRecord, 'full_name' | 'email' | 'phone' | 'role' | 'is_active'>>
+type UserUpdate = Partial<Pick<UserRecord, 'first_name' | 'middle_name' | 'last_name' | 'email' | 'contact_number' | 'role' | 'account_status'>>
+
+function getName(user: Pick<UserRecord, 'first_name' | 'middle_name' | 'last_name'>) {
+  return [user.first_name, user.middle_name, user.last_name].filter(Boolean).join(' ')
+}
 
 export default function Users({ roleFilter }: { roleFilter?: 'customer' | 'musician' }) {
   const [users, setUsers] = useState<UserRecord[]>([])
@@ -87,11 +91,13 @@ export default function Users({ roleFilter }: { roleFilter?: 'customer' | 'music
       await apiRequest(`/admin/users/${id}`, {
         method: 'PATCH',
         body: {
-          ...(updates.full_name === undefined ? {} : { fullName: updates.full_name }),
+          ...(updates.first_name === undefined ? {} : { firstName: updates.first_name }),
+          ...(updates.middle_name === undefined ? {} : { middleName: updates.middle_name }),
+          ...(updates.last_name === undefined ? {} : { lastName: updates.last_name }),
           ...(updates.email === undefined ? {} : { email: updates.email }),
-          ...(updates.phone === undefined ? {} : { phone: updates.phone }),
+          ...(updates.contact_number === undefined ? {} : { contactNumber: updates.contact_number }),
           ...(updates.role === undefined ? {} : { role: updates.role }),
-          ...(updates.is_active === undefined ? {} : { isActive: updates.is_active }),
+          ...(updates.account_status === undefined ? {} : { accountStatus: updates.account_status }),
         },
       })
       setSuccess('Account updated successfully.')
@@ -155,12 +161,12 @@ export default function Users({ roleFilter }: { roleFilter?: 'customer' | 'music
       <div className="mb-5 grid gap-3 lg:grid-cols-[minmax(260px,1fr)_190px_170px_auto]">
         <form onSubmit={submitSearch} className="flex gap-2">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search users by name, email, phone, or musician name</span>
+            <span className="sr-only">Search users by name, email, contact number, or musician name</span>
             <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Search name, email, phone, or band"
+              placeholder="Search name, email, contact number, or band"
               maxLength={120}
               className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
             />
@@ -239,7 +245,7 @@ export default function Users({ roleFilter }: { roleFilter?: 'customer' | 'music
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-5 py-4 font-semibold">User ID</th>
-                    <th className="px-5 py-4 font-semibold">Full name / email</th>
+                    <th className="px-5 py-4 font-semibold">Name / email</th>
                     <th className="px-5 py-4 font-semibold">Contact number</th>
                     <th className="px-5 py-4 font-semibold">Role</th>
                     <th className="px-5 py-4 font-semibold">Registered</th>
@@ -250,7 +256,7 @@ export default function Users({ roleFilter }: { roleFilter?: 'customer' | 'music
                 <tbody className="divide-y divide-slate-100">
                   {users.map((user) => (
                     <UserRow
-                      key={`${user.id}:${user.full_name}:${user.email}:${user.phone}`}
+                      key={`${user.id}:${user.first_name}:${user.middle_name}:${user.last_name}:${user.email}`}
                       user={user}
                       saving={savingId === user.id}
                       onSave={updateUser}
@@ -311,22 +317,25 @@ function UserRow({ user, saving, onSave, onView }: {
   onSave: (id: string, updates: UserUpdate) => Promise<void>
   onView: () => void
 }) {
-  const [fullName, setFullName] = useState(user.full_name)
+  const [firstName, setFirstName] = useState(user.first_name)
+  const [middleName, setMiddleName] = useState(user.middle_name ?? '')
+  const [lastName, setLastName] = useState(user.last_name)
   const [email, setEmail] = useState(user.email)
-  const [phone, setPhone] = useState(user.phone)
+  const [contactNumber, setContactNumber] = useState(user.contact_number ?? '')
+  const displayName = getName(user)
 
   return (
     <tr>
       <td className="px-5 py-4 font-mono text-xs text-slate-500" title={user.id}>{user.id}</td>
       <td className="px-5 py-4">
-        <p className="font-semibold text-slate-800">{user.full_name}</p>
-        {user.stage_name && user.stage_name !== user.full_name && <p className="mt-0.5 text-xs text-slate-500">Band: {user.stage_name}</p>}
+        <p className="font-semibold text-slate-800">{displayName}</p>
+        {user.stage_name && user.stage_name !== displayName && <p className="mt-0.5 text-xs text-slate-500">Band: {user.stage_name}</p>}
         <p className="mt-0.5 text-xs text-slate-500">{user.email}</p>
       </td>
-      <td className="px-5 py-4 text-slate-600">{user.phone || '—'}</td>
+      <td className="px-5 py-4 text-slate-600">{user.contact_number || '—'}</td>
       <td className="px-5 py-4">
         <select
-          aria-label={`Role for ${user.full_name}`}
+          aria-label={`Role for ${displayName}`}
           value={user.role}
           disabled={saving}
           onChange={(event) => void onSave(user.id, { role: event.target.value as AccountRole })}
@@ -338,7 +347,7 @@ function UserRow({ user, saving, onSave, onView }: {
         </select>
       </td>
       <td className="px-5 py-4 text-slate-600">{formatDate(user.created_at)}</td>
-      <td className="px-5 py-4"><StatusBadge value={user.is_active ? 'active' : 'inactive'} /></td>
+      <td className="px-5 py-4"><StatusBadge value={user.account_status} /></td>
       <td className="px-5 py-4">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onView} className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900">
@@ -350,12 +359,20 @@ function UserRow({ user, saving, onSave, onView }: {
               className="absolute right-0 z-10 mt-2 w-72 space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-xl"
               onSubmit={(event) => {
                 event.preventDefault()
-                void onSave(user.id, { full_name: fullName, email, phone })
+                void onSave(user.id, {
+                  first_name: firstName,
+                  middle_name: middleName,
+                  last_name: lastName,
+                  email,
+                  contact_number: contactNumber || null,
+                })
               }}
             >
-              <input aria-label="Full name" required minLength={2} maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input aria-label="First name" required maxLength={100} value={firstName} onChange={(event) => setFirstName(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input aria-label="Middle name" maxLength={100} value={middleName} onChange={(event) => setMiddleName(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input aria-label="Last name" required maxLength={100} value={lastName} onChange={(event) => setLastName(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
               <input aria-label="Email" required type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-              <input aria-label="Phone" required minLength={7} maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <input aria-label="Contact number" minLength={7} maxLength={38} value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
               <button disabled={saving} className="w-full rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-60">
                 {saving ? 'Saving…' : 'Save details'}
               </button>
@@ -364,10 +381,10 @@ function UserRow({ user, saving, onSave, onView }: {
           <button
             type="button"
             disabled={saving}
-            onClick={() => void onSave(user.id, { is_active: !user.is_active })}
+            onClick={() => void onSave(user.id, { account_status: user.account_status === 'active' ? 'inactive' : 'active' })}
             className="font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50"
           >
-            {user.is_active ? 'Deactivate' : 'Activate'}
+            {user.account_status === 'active' ? 'Deactivate' : 'Activate'}
           </button>
         </div>
       </td>
@@ -403,20 +420,21 @@ function UserDetailsDialog({ user, loading, error, onClose }: {
             <div className="flex items-center gap-4">
               {imageUrl && <img src={imageUrl} alt="" className="h-16 w-16 rounded-full object-cover" />}
               <div>
-                <h3 className="text-lg font-semibold text-slate-900">{user.stage_name || user.full_name}</h3>
-                {user.stage_name && user.stage_name !== user.full_name && <p className="text-sm text-slate-500">{user.full_name}</p>}
+                <h3 className="text-lg font-semibold text-slate-900">{user.stage_name || getName(user)}</h3>
+                {user.stage_name && user.stage_name !== getName(user) && <p className="text-sm text-slate-500">{getName(user)}</p>}
                 <p className="text-sm text-slate-600">{user.email}</p>
               </div>
             </div>
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <Detail label="User ID" value={user.id} />
-              <Detail label="Contact number" value={user.phone} />
+              <Detail label="Contact number" value={user.contact_number} />
               <Detail label="Account role" value={roleLabel(user.role)} />
-              <Detail label="Account status" value={user.is_active ? 'Active' : 'Inactive'} />
+              <Detail label="Account status" value={user.account_status} />
               <Detail label="Registration date" value={formatDate(user.created_at)} />
               {user.role === 'musician' && (
                 <>
-                  <Detail label="Location" value={user.city} />
+                  <Detail label="City or municipality" value={user.city_municipality} />
+                  <Detail label="Province" value={user.province} />
                   <Detail label="Genres" value={user.genres?.join(', ')} />
                   <Detail label="Starting price" value={formatPrice(user.starting_price)} />
                   <Detail label="Events" value={user.event_types?.join(', ')} />

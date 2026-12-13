@@ -7,11 +7,13 @@ import { isValidPassword, passwordRequirement } from '../../lib/password'
 
 export default function Register() {
   const { register } = useAuth()
-  const [fullName, setFullName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [middleName, setMiddleName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [phone, setPhone] = useState('')
+  const [contactNumber, setContactNumber] = useState('')
   const [role, setRole] = useState<'customer' | 'musician'>('customer')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
@@ -23,16 +25,16 @@ export default function Register() {
     event.preventDefault()
     setError('')
     setSuccess('')
-    if (fullName.trim().length < 2) {
-      setError('Enter your full name.')
+    if (!firstName.trim() || !lastName.trim()) {
+      setError('Enter your first and last name.')
       return
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError('Enter a valid email address.')
       return
     }
-    if (!phone.trim() || phone.trim().length < 7) {
-      setError('Enter a valid contact number.')
+    if (contactNumber.trim() && (contactNumber.trim().length < 7 || contactNumber.trim().length > 38)) {
+      setError('Enter a valid contact number or leave it blank.')
       return
     }
     if (!isValidPassword(password)) {
@@ -46,7 +48,15 @@ export default function Register() {
 
     setLoading(true)
     try {
-      await register({ fullName: fullName.trim(), email: email.trim(), password, phone: phone.trim(), role })
+      await register({
+        firstName: firstName.trim(),
+        middleName: middleName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        password,
+        contactNumber: contactNumber.trim() || null,
+        role,
+      })
       setSuccess('Your account has been created successfully. You are now signed in.')
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to create your account. Please try again.')
@@ -65,16 +75,24 @@ export default function Register() {
       ) : (
         <form className="grid grid-cols-2 gap-x-3 gap-y-1.5 max-[375px]:gap-y-0.5 sm:gap-x-4 sm:gap-y-2" onSubmit={handleSubmit} noValidate>
           <label className="block text-sm max-[375px]:text-xs font-semibold text-slate-700">
-            Full name
-            <input value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" required maxLength={120} placeholder="Your full name" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
+            First name
+            <input value={firstName} onChange={(event) => setFirstName(event.target.value)} autoComplete="given-name" required maxLength={100} placeholder="First name" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
+          </label>
+          <label className="block text-sm max-[375px]:text-xs font-semibold text-slate-700">
+            Middle name <span className="font-normal text-slate-500">(optional)</span>
+            <input value={middleName} onChange={(event) => setMiddleName(event.target.value)} autoComplete="additional-name" maxLength={100} placeholder="Middle name" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
+          </label>
+          <label className="block text-sm max-[375px]:text-xs font-semibold text-slate-700">
+            Last name
+            <input value={lastName} onChange={(event) => setLastName(event.target.value)} autoComplete="family-name" required maxLength={100} placeholder="Last name" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
           </label>
           <label className="block text-sm max-[375px]:text-xs font-semibold text-slate-700">
             Email address
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={254} placeholder="you@example.com" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={255} placeholder="you@example.com" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
           </label>
           <label className="block text-sm max-[375px]:text-xs font-semibold text-slate-700">
-            Contact number
-            <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required maxLength={30} placeholder="+63 917 123 4567" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
+            Contact number <span className="font-normal text-slate-500">(optional)</span>
+            <input type="tel" value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} autoComplete="tel" maxLength={38} placeholder="+63 917 123 4567" className="mt-1 max-[375px]:mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 max-[375px]:py-1.5 text-sm max-[375px]:text-xs outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10" />
           </label>
           <fieldset className="col-span-full min-w-0">
             <legend className="mb-1 max-[375px]:mb-0 text-sm max-[375px]:text-xs font-semibold text-slate-700">Account type</legend>

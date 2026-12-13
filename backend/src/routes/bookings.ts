@@ -3,61 +3,21 @@ import { Router, type Response } from 'express'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { pool } from '../db/pool.js'
-import { notifyBookingAdmins, notifyBookingUser } from '../services/bookingNotifications.js'
 
 const router = Router()
-const eventTypes = ['Wedding', 'Birthday', 'Anniversary', 'Concert', 'Private Party', 'Corporate Event', 'Graduation', 'Other'] as const
-const mapUrlSchema = z.union([
-  z.literal(''),
-  z.string().url().max(2048).refine((value) => /^https?:\/\//i.test(value)),
-])
-
 export const bookingRequestSchema = z.object({
   musicianId: z.string().uuid(),
-  eventName: z.string().trim().min(2).max(120).optional(),
-  eventDetails: z.string().trim().max(2000).optional(),
-  eventLocation: z.string().trim().min(5).max(500).optional(),
-  eventType: z.enum(eventTypes).optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  eventStartTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
-  durationMinutes: z.number().int().min(30).max(720),
-  guestCount: z.number().int().min(1).max(100000).optional(),
-  eventDescription: z.string().trim().max(2000).optional().default(''),
-  venueName: z.string().trim().min(2).max(160).optional(),
-  venueAddress: z.string().trim().min(5).max(300).optional(),
-  city: z.string().trim().min(2).max(120).optional(),
-  province: z.string().trim().min(2).max(120).optional(),
-  postalCode: z.string().trim().max(20).optional().default(''),
-  mapUrl: mapUrlSchema.optional().default(''),
-  venueType: z.enum(['indoor', 'outdoor']).optional(),
-  venueInstructions: z.string().trim().max(1000).optional().default(''),
-}).superRefine((input, context) => {
-  if (!input.eventLocation && !input.venueAddress) {
-    context.addIssue({ code: 'custom', path: ['eventLocation'], message: 'Enter the event location.' })
-  }
-}).transform((input) => {
-  const eventLocation = input.eventLocation ?? [input.venueAddress, input.city, input.province].filter(Boolean).join(', ')
-  const eventDescription = input.eventDetails ?? input.eventDescription ?? ''
-  const firstDetailsLine = eventDescription.split(/\r?\n/, 1)[0]?.trim()
-  const eventName = input.eventName
-    ?? (firstDetailsLine && firstDetailsLine.length >= 2 ? firstDetailsLine.slice(0, 120) : input.eventType ?? 'Other booking')
-
-  return {
-    ...input,
-    eventName,
-    eventType: input.eventType ?? 'Other',
-    eventDescription,
-    eventLocation,
-    guestCount: input.guestCount ?? 1,
-    venueName: input.venueName ?? eventLocation.slice(0, 160),
-    venueAddress: input.venueAddress ?? eventLocation.slice(0, 300),
-    city: input.city ?? '',
-    province: input.province ?? '',
-    postalCode: input.postalCode ?? '',
-    mapUrl: input.mapUrl ?? '',
-    venueType: input.venueType ?? 'indoor',
-    venueInstructions: input.venueInstructions ?? '',
-  }
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  duration: z.number().finite().min(0.5).max(12)
+    .refine((value) => Number.isInteger(value * 100), 'Duration can have at most two decimal places.'),
+  street: z.string().trim().min(1).max(150),
+  barangay: z.string().trim().min(1).max(100),
+  cityMunicipality: z.string().trim().min(2).max(100),
+  province: z.string().trim().min(2).max(100),
+  postalCode: z.string().trim().max(20).nullable().optional().default(null),
+  eventType: z.string().trim().max(100).nullable().optional().default(null),
+  eventDetails: z.string().trim().max(2000).nullable().optional().default(null),
 })
 
 const bookingActionSchema = z.object({
@@ -77,16 +37,18 @@ export function getBookingStatusTransition(status: string, action: BookingAction
 }
 
 const bookingIdSchema = z.string().uuid()
-const overlapStatuses = ['confirmed']
 
-async function respondAfterRollback(
-  client: PoolClient,
-  res: Response,
-  status: number,
-  message: string,
-) {
+async function respondAfterRollback(client: PoolClient, res: Response, status: number, message: string) {
   await client.query('ROLLBACK')
   res.status(status).json({ message })
+}
+
+function getEventStart(date: string, time: string) {
+  return new Date(`${date}T${time}:00+08:00`)
+}
+
+function getEventEnd(date: string, time: string, duration: number) {
+  return getEventStart(date, time).getTime() + duration * 60 * 60 * 1000
 }
 
 router.post('/', async (req, res, next) => {
@@ -106,8 +68,8 @@ router.post('/', async (req, res, next) => {
     res.status(400).json({ message: 'Enter a valid event date.' })
     return
   }
-  const eventDate = new Date(`${input.eventDate}T${input.eventStartTime}:00+08:00`)
-  if (eventDate <= new Date()) {
+  const eventStart = getEventStart(input.eventDate, input.startTime)
+  if (eventStart <= new Date()) {
     res.status(400).json({ message: 'Choose a future event date and start time.' })
     return
   }
@@ -116,8 +78,8 @@ router.post('/', async (req, res, next) => {
   try {
     await client.query('BEGIN')
     const musician = await client.query(
-      `SELECT id FROM users
-       WHERE id = $1 AND role = 'musician' AND is_active = TRUE
+      `SELECT user_id FROM users
+       WHERE user_id = $1 AND role = 'musician' AND account_status = 'active'
        FOR UPDATE`,
       [input.musicianId],
     )
@@ -127,88 +89,60 @@ router.post('/', async (req, res, next) => {
     }
 
     const profileResult = await client.query(
-      `SELECT stage_name, bio, genres, city, starting_price
+      `SELECT stage_name, bio, genres, city_municipality, starting_price
        FROM musician_profiles WHERE user_id = $1`,
       [input.musicianId],
     )
     const profile = profileResult.rows[0]
-    if (!profile || !profile.stage_name?.trim() || !profile.city?.trim() || !profile.genres?.length) {
+    if (!profile || !profile.stage_name?.trim() || !profile.city_municipality?.trim() || !profile.genres?.length) {
       await respondAfterRollback(client, res, 409, 'This musician has not completed their booking profile.')
       return
     }
-    const performanceFee = Number(profile.starting_price)
-    if (!Number.isFinite(performanceFee) || performanceFee <= 0) {
+    if (!Number.isFinite(Number(profile.starting_price)) || Number(profile.starting_price) <= 0) {
       await respondAfterRollback(client, res, 409, 'This musician has not set a starting price yet.')
       return
     }
 
     const overlap = await client.query(
-      `SELECT id FROM bookings
+      `SELECT booking_id FROM bookings
        WHERE musician_id = $1
-         AND status = ANY($2::text[])
-         AND event_date < $3::timestamptz + ($4 * INTERVAL '1 minute')
-         AND event_date + (event_duration_minutes * INTERVAL '1 minute') > $3::timestamptz
+         AND status = 'confirmed'
+         AND (event_date + start_time) < ($2::timestamp + ($3::numeric * INTERVAL '1 hour'))
+         AND (event_date + start_time + (duration * INTERVAL '1 hour')) > $2::timestamp
        LIMIT 1`,
-      [input.musicianId, overlapStatuses, eventDate, input.durationMinutes],
+      [input.musicianId, `${input.eventDate} ${input.startTime}:00`, input.duration],
     )
     if (overlap.rows[0]) {
       await respondAfterRollback(client, res, 409, 'This musician already has a booking during that time.')
       return
     }
 
-    const amount = performanceFee
     const bookingId = randomUUID()
-    const location = input.eventLocation
     const result = await client.query(
       `INSERT INTO bookings (
-         id, customer_id, musician_id, event_date, event_type, location, notes,
-         status, amount, event_name, event_duration_minutes, guest_count,
-         event_description, venue_name, venue_address, city, province,
-         postal_code, map_url, venue_type, venue_instructions,
-         additional_charges
+         booking_id, customer_id, musician_id, event_date, start_time, duration,
+         street, barangay, city_municipality, province, postal_code,
+         event_type, event_details, status
        )
-       VALUES (
-         $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12,
-         $13, $14, $15, $16, $17, $18, $19, $20, 0
-       )
-       RETURNING id, event_date, event_type, status, amount, additional_charges`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+       RETURNING booking_id, event_date, start_time, duration, street, barangay,
+                 city_municipality, province, postal_code, event_type, event_details,
+                 status, created_at`,
       [
         bookingId,
         req.user.id,
         input.musicianId,
-        eventDate,
-        input.eventType,
-        location,
-        input.eventDescription,
-        amount,
-        input.eventName,
-        input.durationMinutes,
-        input.guestCount,
-        input.eventDescription,
-        input.venueName,
-        input.venueAddress,
-        input.city,
+        input.eventDate,
+        input.startTime,
+        input.duration,
+        input.street,
+        input.barangay,
+        input.cityMunicipality,
         input.province,
         input.postalCode,
-        input.mapUrl,
-        input.venueType,
-        input.venueInstructions,
+        input.eventType,
+        input.eventDetails,
       ],
-    )
-    await notifyBookingUser(
-      client,
-      input.musicianId,
-      bookingId,
-      'booking-request',
-      'New booking request',
-      `${input.eventName} — ${input.eventType}`,
-    )
-    await notifyBookingAdmins(
-      client,
-      bookingId,
-      'booking-request-admin',
-      'New booking request',
-      `${input.eventName} is waiting for the musician to respond.`,
     )
     await client.query('COMMIT')
     res.setHeader('Cache-Control', 'no-store')
@@ -230,22 +164,24 @@ router.get('/mine', async (req, res, next) => {
   try {
     const result = req.user.role === 'musician'
       ? await pool.query(
-          `SELECT b.*, customer.full_name AS customer_name,
-                  customer.email AS customer_email, customer.phone AS customer_phone
+          `SELECT b.*,
+                  CONCAT_WS(' ', customer.first_name, NULLIF(customer.middle_name, ''), customer.last_name) AS customer_name,
+                  customer.email AS customer_email, customer.contact_number AS customer_contact_number
            FROM bookings b
-           JOIN users customer ON customer.id = b.customer_id
+           JOIN users customer ON customer.user_id = b.customer_id
            WHERE b.musician_id = $1
            ORDER BY b.created_at DESC LIMIT 100`,
           [req.user.id],
         )
       : await pool.query(
           `SELECT b.*, musician_profile.stage_name AS musician_name,
-                  musician_profile.genres AS musician_genres,
-                  musician_profile.city AS musician_city,
+                  COALESCE(musician_profile.genres, '{}') AS musician_genres,
+                  musician_profile.city_municipality AS musician_city_municipality,
+                  musician_profile.province AS musician_province,
                   musician_profile.profile_image_url AS musician_profile_image_url
            FROM bookings b
-           JOIN users musician ON musician.id = b.musician_id
-           LEFT JOIN musician_profiles musician_profile ON musician_profile.user_id = musician.id
+           JOIN users musician ON musician.user_id = b.musician_id
+           LEFT JOIN musician_profiles musician_profile ON musician_profile.user_id = musician.user_id
            WHERE b.customer_id = $1
            ORDER BY b.created_at DESC LIMIT 100`,
           [req.user.id],
@@ -272,15 +208,18 @@ router.patch('/:id/status', async (req, res, next) => {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const bookingOwner = await client.query('SELECT musician_id FROM bookings WHERE id = $1', [id.data])
+    const bookingOwner = await client.query(
+      'SELECT musician_id FROM bookings WHERE booking_id = $1',
+      [id.data],
+    )
     if (!bookingOwner.rows[0] || bookingOwner.rows[0].musician_id !== req.user.id) {
       await respondAfterRollback(client, res, 404, 'Booking not found.')
       return
     }
-    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id])
+    await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE', [req.user.id])
     const result = await client.query(
-      `SELECT id, customer_id, musician_id, event_date, event_duration_minutes, status, event_name
-       FROM bookings WHERE id = $1 AND musician_id = $2 FOR UPDATE`,
+      `SELECT booking_id, customer_id, musician_id, event_date, start_time, duration, status
+       FROM bookings WHERE booking_id = $1 AND musician_id = $2 FOR UPDATE`,
       [id.data, req.user.id],
     )
     const booking = result.rows[0]
@@ -288,7 +227,6 @@ router.patch('/:id/status', async (req, res, next) => {
       await respondAfterRollback(client, res, 404, 'Booking not found.')
       return
     }
-
 
     const action = parsed.data.action
     const nextStatus = getBookingStatusTransition(booking.status, action)
@@ -302,8 +240,10 @@ router.patch('/:id/status', async (req, res, next) => {
       return
     }
     if (action === 'complete') {
-      const eventEnd = new Date(booking.event_date).getTime() + booking.event_duration_minutes * 60_000
-      if (eventEnd > Date.now()) {
+      const date = booking.event_date instanceof Date
+        ? booking.event_date.toISOString().slice(0, 10)
+        : String(booking.event_date).slice(0, 10)
+      if (getEventEnd(date, String(booking.start_time).slice(0, 5), Number(booking.duration)) > Date.now()) {
         await respondAfterRollback(client, res, 409, 'The performance can only be completed after its scheduled end time.')
         return
       }
@@ -311,12 +251,17 @@ router.patch('/:id/status', async (req, res, next) => {
 
     if (action === 'accept') {
       const overlap = await client.query(
-        `SELECT id FROM bookings
-         WHERE musician_id = $1 AND id <> $2 AND status = ANY($3::text[])
-           AND event_date < $4::timestamptz + ($5 * INTERVAL '1 minute')
-           AND event_date + (event_duration_minutes * INTERVAL '1 minute') > $4::timestamptz
+        `SELECT booking_id FROM bookings
+         WHERE musician_id = $1 AND booking_id <> $2 AND status = 'confirmed'
+           AND (event_date + start_time) < ($3::timestamp + ($4::numeric * INTERVAL '1 hour'))
+           AND (event_date + start_time + (duration * INTERVAL '1 hour')) > $3::timestamp
          LIMIT 1`,
-        [req.user.id, id.data, overlapStatuses, booking.event_date, booking.event_duration_minutes],
+        [
+          req.user.id,
+          id.data,
+          `${booking.event_date instanceof Date ? booking.event_date.toISOString().slice(0, 10) : String(booking.event_date).slice(0, 10)} ${String(booking.start_time).slice(0, 8)}`,
+          Number(booking.duration),
+        ],
       )
       if (overlap.rows[0]) {
         await respondAfterRollback(client, res, 409, 'You already have a confirmed booking during that time.')
@@ -325,19 +270,13 @@ router.patch('/:id/status', async (req, res, next) => {
     }
 
     await client.query(
-      'UPDATE bookings SET status = $2, updated_at = NOW() WHERE id = $1',
+      'UPDATE bookings SET status = $2, updated_at = NOW() WHERE booking_id = $1',
       [id.data, nextStatus],
     )
 
-    const notification = action === 'accept'
-      ? ['booking-confirmed', 'Booking confirmed', 'Your booking is confirmed. Arrange and settle payment directly with the musician outside Musibanda.']
-      : action === 'reject'
-        ? ['booking-rejected', 'Booking declined', 'The musician declined your booking request.']
-        : ['booking-completed', 'Performance completed', 'Your musician marked the performance as completed.']
-    await notifyBookingUser(client, booking.customer_id, id.data, notification[0], notification[1], notification[2])
     await client.query('COMMIT')
     res.setHeader('Cache-Control', 'no-store')
-    res.json({ booking: { id: id.data, status: nextStatus } })
+    res.json({ booking: { booking_id: id.data, status: nextStatus } })
   } catch (error) {
     await client.query('ROLLBACK')
     next(error)
@@ -360,8 +299,8 @@ router.patch('/:id/cancel', async (req, res, next) => {
   try {
     await client.query('BEGIN')
     const result = await client.query(
-      `SELECT id, musician_id, status FROM bookings
-       WHERE id = $1 AND customer_id = $2 FOR UPDATE`,
+      `SELECT booking_id, status FROM bookings
+       WHERE booking_id = $1 AND customer_id = $2 FOR UPDATE`,
       [id.data, req.user.id],
     )
     const booking = result.rows[0]
@@ -374,27 +313,12 @@ router.patch('/:id/cancel', async (req, res, next) => {
       return
     }
     await client.query(
-      `UPDATE bookings SET status = 'cancelled', updated_at = NOW() WHERE id = $1`,
+      `UPDATE bookings SET status = 'cancelled', updated_at = NOW() WHERE booking_id = $1`,
       [id.data],
-    )
-    await notifyBookingUser(
-      client,
-      booking.musician_id,
-      id.data,
-      'booking-cancelled',
-      'Booking cancelled',
-      'The customer cancelled this booking request before confirmation.',
-    )
-    await notifyBookingAdmins(
-      client,
-      id.data,
-      'booking-cancelled-admin',
-      'Booking cancelled',
-      'A customer cancelled a booking request.',
     )
     await client.query('COMMIT')
     res.setHeader('Cache-Control', 'no-store')
-    res.json({ booking: { id: id.data, status: 'cancelled' } })
+    res.json({ booking: { booking_id: id.data, status: 'cancelled' } })
   } catch (error) {
     await client.query('ROLLBACK')
     next(error)

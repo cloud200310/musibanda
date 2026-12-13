@@ -5,22 +5,31 @@ import { useAuth } from '../../auth/useAuth'
 import { apiRequest, getAssetUrl } from '../../lib/api'
 import { bookingEventTypes, pesoFormatter } from '../../lib/bookings'
 import type { MusicianProfile } from '../../lib/musicians'
+import { getUserDisplayName } from '../../lib/users'
 
 type BookingForm = {
   eventType: string
   eventDate: string
-  eventStartTime: string
-  durationMinutes: string
-  eventLocation: string
+  startTime: string
+  duration: string
+  street: string
+  barangay: string
+  cityMunicipality: string
+  province: string
+  postalCode: string
   eventDetails: string
 }
 
 const initialForm: BookingForm = {
   eventType: '',
   eventDate: '',
-  eventStartTime: '',
-  durationMinutes: '120',
-  eventLocation: '',
+  startTime: '',
+  duration: '2',
+  street: '',
+  barangay: '',
+  cityMunicipality: '',
+  province: '',
+  postalCode: '',
   eventDetails: '',
 }
 
@@ -66,7 +75,7 @@ export default function BookMusician() {
     setError('')
     if (!musician) return
 
-    const eventDateTime = new Date(`${form.eventDate}T${form.eventStartTime}:00+08:00`)
+    const eventDateTime = new Date(`${form.eventDate}T${form.startTime}:00+08:00`)
     if (!Number.isFinite(eventDateTime.getTime()) || eventDateTime <= new Date()) {
       setError('Choose a future event date and start time.')
       return
@@ -80,9 +89,13 @@ export default function BookMusician() {
           musicianId: musician.id,
           eventType: form.eventType || undefined,
           eventDate: form.eventDate,
-          eventStartTime: form.eventStartTime,
-          durationMinutes: Number(form.durationMinutes),
-          eventLocation: form.eventLocation.trim(),
+          startTime: form.startTime,
+          duration: Number(form.duration),
+          street: form.street.trim(),
+          barangay: form.barangay.trim(),
+          cityMunicipality: form.cityMunicipality.trim(),
+          province: form.province.trim(),
+          postalCode: form.postalCode.trim() || null,
           eventDetails: form.eventDetails.trim(),
         },
       })
@@ -127,7 +140,7 @@ export default function BookMusician() {
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-lg font-bold text-white">{musician.stage_name}</h2>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={14} />{musician.city}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={14} />{[musician.city_municipality, musician.province].filter(Boolean).join(', ')}</p>
                 {musician.genres.length > 0 && <p className="mt-1 truncate text-xs text-slate-400">{musician.genres.join(' · ')}</p>}
               </div>
               <div className="shrink-0 border-l border-[#303642] pl-4 text-right">
@@ -140,8 +153,8 @@ export default function BookMusician() {
               <div className="flex items-start gap-3 rounded-xl border border-[#303642] bg-[#111827] px-4 py-3">
                 <UserRound size={16} className="mt-0.5 shrink-0 text-blue-300" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white">Booking as {user?.fullName ?? 'your account'}</p>
-                  <p className="mt-1 truncate text-xs text-slate-400">{[user?.email, user?.phone].filter(Boolean).join(' · ')}</p>
+                  <p className="text-sm font-semibold text-white">Booking as {user ? getUserDisplayName(user) : 'your account'}</p>
+                  <p className="mt-1 truncate text-xs text-slate-400">{[user?.email, user?.contactNumber].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
 
@@ -158,23 +171,42 @@ export default function BookMusician() {
                   Start Time
                   <span className="relative block">
                     <Clock3 size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input required type="time" value={form.eventStartTime} onChange={(event) => updateForm('eventStartTime', event.target.value)} className={`${inputClass} pl-10`} />
+                    <input required type="time" value={form.startTime} onChange={(event) => updateForm('startTime', event.target.value)} className={`${inputClass} pl-10`} />
                   </span>
                 </label>
                 <label className={labelClass}>
-                  Duration
-                  <select required value={form.durationMinutes} onChange={(event) => updateForm('durationMinutes', event.target.value)} className={inputClass}>
-                    {[60, 90, 120, 180, 240, 300, 360, 480, 600, 720].map((minutes) => (
-                      <option key={minutes} value={minutes}>{minutes % 60 ? `${minutes / 60} hours` : `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`}</option>
+                  Duration (hours)
+                  <select required value={form.duration} onChange={(event) => updateForm('duration', event.target.value)} className={inputClass}>
+                    {[0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12].map((hours) => (
+                      <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>
                     ))}
                   </select>
                 </label>
               </div>
 
               <label className={labelClass}>
-                Event Location
-                <input required minLength={5} maxLength={500} value={form.eventLocation} onChange={(event) => updateForm('eventLocation', event.target.value)} className={inputClass} placeholder="Venue name, street address, city/province" />
+                Street
+                <input required maxLength={150} value={form.street} onChange={(event) => updateForm('street', event.target.value)} className={inputClass} placeholder="Street address" />
               </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={labelClass}>
+                  Barangay
+                  <input required maxLength={100} value={form.barangay} onChange={(event) => updateForm('barangay', event.target.value)} className={inputClass} placeholder="Barangay" />
+                </label>
+                <label className={labelClass}>
+                  City or municipality
+                  <input required minLength={2} maxLength={100} value={form.cityMunicipality} onChange={(event) => updateForm('cityMunicipality', event.target.value)} className={inputClass} placeholder="City or municipality" />
+                </label>
+                <label className={labelClass}>
+                  Province
+                  <input required minLength={2} maxLength={100} value={form.province} onChange={(event) => updateForm('province', event.target.value)} className={inputClass} placeholder="Province" />
+                </label>
+                <label className={labelClass}>
+                  Postal code <span className="font-normal text-slate-400">(optional)</span>
+                  <input maxLength={20} value={form.postalCode} onChange={(event) => updateForm('postalCode', event.target.value)} className={inputClass} placeholder="Postal code" />
+                </label>
+              </div>
 
               <label className={labelClass}>
                 Event / Gig Type <span className="font-normal text-slate-400">(optional)</span>

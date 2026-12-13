@@ -3,7 +3,22 @@ import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import test from 'node:test'
-import { requireAdmin, sessionCookieOptions, type UserRole } from './auth.js'
+import {
+  hashSessionToken,
+  requireAdmin,
+  sessionCookieOptions,
+  type UserRole,
+} from './auth.js'
+
+test('session tokens are stored as one-way SHA-256 hashes', () => {
+  const token = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  const tokenHash = hashSessionToken(token)
+
+  assert.match(tokenHash, /^[a-f0-9]{64}$/)
+  assert.notEqual(tokenHash, token)
+  assert.equal(hashSessionToken(token), tokenHash)
+  assert.notEqual(hashSessionToken(`${token}x`), tokenHash)
+})
 
 test('session cookies are cross-site compatible and secure in production', () => {
   assert.deepEqual(sessionCookieOptions(false), {
@@ -46,7 +61,17 @@ test('administrator guard rejects customer and musician roles', async (context) 
   app.get('/admin', (req, _res, next) => {
     const role = req.get('x-test-role')
     if (role === 'admin' || role === 'customer' || role === 'musician') {
-      req.user = { id: 'test-user', fullName: 'Test User', email: 'test@example.com', phone: '12345678', role: role as UserRole, isActive: true, profileImageUrl: null }
+      req.user = {
+        id: 'test-user',
+        firstName: 'Test',
+        middleName: null,
+        lastName: 'User',
+        email: 'test@example.com',
+        contactNumber: '12345678',
+        role: role as UserRole,
+        accountStatus: 'active',
+        profileImageUrl: null,
+      }
     }
     next()
   }, requireAdmin, (_req, res) => res.status(204).end())

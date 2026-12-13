@@ -53,7 +53,7 @@ export default function MusicianProfilePage() {
             <div className="p-6 sm:p-10">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Musician profile</p>
               <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">{musician.stage_name}</h1>
-              <p className="mt-3 flex items-center gap-2 text-sm text-slate-400"><MapPin size={16} />{musician.city || 'Location not provided'}</p>
+              <p className="mt-3 flex items-center gap-2 text-sm text-slate-400"><MapPin size={16} />{[musician.city_municipality, musician.province].filter(Boolean).join(', ') || 'Location not provided'}</p>
               {musician.genres.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{musician.genres.map((genre) => <span key={genre} className="rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-200">{genre}</span>)}</div>}
               <p className="mt-7 whitespace-pre-wrap text-sm leading-7 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
               {musician.event_types.length > 0 && <section className="mt-7"><h2 className="text-sm font-bold text-white">Available for</h2><p className="mt-2 text-sm text-slate-400">{musician.event_types.join(' · ')}</p></section>}

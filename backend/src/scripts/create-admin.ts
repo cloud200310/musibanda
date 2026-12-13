@@ -5,22 +5,26 @@ import { pool } from '../db/pool.js'
 import { administratorPasswordSchema, registerSchema } from '../validation/auth.js'
 
 async function createAdministrator() {
-  const name = process.env.ADMIN_NAME?.trim()
+  const firstName = process.env.ADMIN_FIRST_NAME?.trim()
+  const middleName = process.env.ADMIN_MIDDLE_NAME?.trim() ?? ''
+  const lastName = process.env.ADMIN_LAST_NAME?.trim()
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase()
-  const phone = process.env.ADMIN_PHONE?.trim()
+  const contactNumber = process.env.ADMIN_CONTACT_NUMBER?.trim() || null
   const password = process.env.ADMIN_PASSWORD
-  if (!name || !email || !phone || !password) {
-    throw new Error('Set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE, and ADMIN_PASSWORD for this command.')
+  if (!firstName || !lastName || !email || !password) {
+    throw new Error('Set ADMIN_FIRST_NAME, ADMIN_LAST_NAME, ADMIN_EMAIL, and ADMIN_PASSWORD for this command.')
   }
   const parsedPassword = administratorPasswordSchema.safeParse(password)
   if (!parsedPassword.success) {
     throw new Error(parsedPassword.error.issues[0]?.message ?? 'Administrator password is invalid.')
   }
   const parsed = registerSchema.safeParse({
-    fullName: name,
+    firstName,
+    middleName,
+    lastName,
     email,
     password: parsedPassword.data,
-    phone,
+    contactNumber,
     role: 'customer',
   })
   if (!parsed.success) {
@@ -29,10 +33,20 @@ async function createAdministrator() {
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12)
   const result = await pool.query(
-    `INSERT INTO users (id, full_name, email, password_hash, phone, role)
-     VALUES ($1, $2, LOWER($3), $4, $5, 'admin')
-     RETURNING id, email`,
-    [randomUUID(), parsed.data.fullName, parsed.data.email, passwordHash, parsed.data.phone],
+    `INSERT INTO users (
+       user_id, first_name, middle_name, last_name, email, password_hash, contact_number, role
+     )
+     VALUES ($1, $2, NULLIF($3, ''), $4, LOWER($5), $6, $7, 'admin')
+     RETURNING user_id, email`,
+    [
+      randomUUID(),
+      parsed.data.firstName,
+      parsed.data.middleName,
+      parsed.data.lastName,
+      parsed.data.email,
+      passwordHash,
+      parsed.data.contactNumber,
+    ],
   )
   console.log(`Administrator created: ${result.rows[0].email}`)
 }

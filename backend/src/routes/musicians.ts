@@ -1,12 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { Router, type NextFunction, type Response } from 'express'
 import { z } from 'zod'
 import { pool } from '../db/pool.js'
 import type { AuthenticatedUser } from '../middleware/auth.js'
 
 const router = Router()
-const regionCodeSchema = z.string().regex(/^\d{2}0{7}$/)
-const provinceCodeSchema = z.string().regex(/^\d{4}0{5}$/)
-const cityMunicipalityCodeSchema = z.string().regex(/^\d{7}00$/)
+const maxStartingPrice = 99_999_999.99
 function getYouTubeVideoId(value: string): string | null {
   try {
     const url = new URL(value)
@@ -39,28 +38,12 @@ export const searchSchema = z.object({
   genre: z.string().trim().max(80).optional(),
   genres: z.string().trim().max(1619).optional(),
   location: z.string().trim().max(120).optional(),
-  regionCode: regionCodeSchema.optional(),
-  provinceCode: provinceCodeSchema.optional(),
-  cityMunicipalityCode: cityMunicipalityCodeSchema.optional(),
-  minPrice: z.coerce.number().finite().min(0).max(100000000).optional(),
-  maxPrice: z.coerce.number().finite().min(0).max(100000000).optional(),
+  cityMunicipality: z.string().trim().max(100).optional(),
+  province: z.string().trim().max(100).optional(),
+  minPrice: z.coerce.number().finite().min(0).max(maxStartingPrice).optional(),
+  maxPrice: z.coerce.number().finite().min(0).max(maxStartingPrice).optional(),
   sort: z.enum(['name', 'price_asc', 'price_desc']).optional().default('name'),
 }).superRefine((filters, context) => {
-  if (filters.provinceCode && !filters.regionCode) {
-    context.addIssue({ code: 'custom', path: ['regionCode'], message: 'Select a region for this province.' })
-  }
-  if (filters.cityMunicipalityCode && !filters.regionCode) {
-    context.addIssue({ code: 'custom', path: ['regionCode'], message: 'Select a region for this city or municipality.' })
-  }
-  if (filters.regionCode && filters.provinceCode && filters.regionCode.slice(0, 2) !== filters.provinceCode.slice(0, 2)) {
-    context.addIssue({ code: 'custom', path: ['provinceCode'], message: 'The province does not belong to the selected region.' })
-  }
-  if (filters.regionCode && filters.cityMunicipalityCode && filters.regionCode.slice(0, 2) !== filters.cityMunicipalityCode.slice(0, 2)) {
-    context.addIssue({ code: 'custom', path: ['cityMunicipalityCode'], message: 'The city or municipality does not belong to the selected region.' })
-  }
-  if (filters.provinceCode && filters.cityMunicipalityCode && filters.provinceCode.slice(0, 4) !== filters.cityMunicipalityCode.slice(0, 4)) {
-    context.addIssue({ code: 'custom', path: ['cityMunicipalityCode'], message: 'The city or municipality does not belong to the selected province.' })
-  }
   const requestedGenres = filters.genres?.trim() ? filters.genres.split(',').map((genre) => genre.trim()) : []
   if (requestedGenres.length > 20 || requestedGenres.some((genre) => genre.length === 0 || genre.length > 80)) {
     context.addIssue({ code: 'custom', path: ['genres'], message: 'Choose up to 20 valid genres.' })
@@ -74,37 +57,19 @@ export const searchSchema = z.object({
 })
 const uniqueValues = (values: string[]) => new Set(values).size === values.length
 export const profileSchema = z.object({
-  stageName: z.string().trim().min(2).max(120),
+  stageName: z.string().trim().min(2).max(150),
   bio: z.string().trim().max(2000),
   genres: z.array(z.string().trim().min(1).max(50)).max(20).refine(uniqueValues, 'Choose each genre only once.'),
-  city: z.string().trim().max(120),
-  regionCode: regionCodeSchema.nullable().optional().default(null),
-  provinceCode: provinceCodeSchema.nullable().optional().default(null),
-  cityMunicipalityCode: cityMunicipalityCodeSchema.nullable().optional().default(null),
-  startingPrice: z.number().finite().min(0).max(100000000).nullable(),
+  cityMunicipality: z.string().trim().min(1).max(100).nullable().optional().default(null),
+  province: z.string().trim().min(1).max(100).nullable().optional().default(null),
+  startingPrice: z.number().finite().min(0).max(maxStartingPrice).nullable(),
   eventTypes: z.array(z.string().trim().min(1).max(80)).max(25).refine(uniqueValues, 'Choose each event type only once.'),
   youtubeVideoUrl: youtubeVideoUrlSchema.nullable().optional().default(null),
-}).superRefine((profile, context) => {
-  if (profile.provinceCode && !profile.regionCode) {
-    context.addIssue({ code: 'custom', path: ['regionCode'], message: 'Select a region for this province.' })
-  }
-  if (profile.cityMunicipalityCode && !profile.regionCode) {
-    context.addIssue({ code: 'custom', path: ['regionCode'], message: 'Select a region for this city or municipality.' })
-  }
-  if (profile.regionCode && profile.provinceCode && profile.regionCode.slice(0, 2) !== profile.provinceCode.slice(0, 2)) {
-    context.addIssue({ code: 'custom', path: ['provinceCode'], message: 'The province does not belong to the selected region.' })
-  }
-  if (profile.regionCode && profile.cityMunicipalityCode && profile.regionCode.slice(0, 2) !== profile.cityMunicipalityCode.slice(0, 2)) {
-    context.addIssue({ code: 'custom', path: ['cityMunicipalityCode'], message: 'The city or municipality does not belong to the selected region.' })
-  }
-  if (profile.provinceCode && profile.cityMunicipalityCode && profile.provinceCode.slice(0, 4) !== profile.cityMunicipalityCode.slice(0, 4)) {
-    context.addIssue({ code: 'custom', path: ['cityMunicipalityCode'], message: 'The city or municipality does not belong to the selected province.' })
-  }
 })
 const completeProfilePredicate = `
   AND NULLIF(BTRIM(p.stage_name), '') IS NOT NULL
-  AND CARDINALITY(p.genres) > 0
-  AND NULLIF(BTRIM(p.city), '') IS NOT NULL
+  AND CARDINALITY(COALESCE(p.genres, '{}')) > 0
+  AND NULLIF(BTRIM(p.city_municipality), '') IS NOT NULL
 `
 
 function isMusician(user: AuthenticatedUser | undefined): user is AuthenticatedUser {
@@ -124,9 +89,8 @@ router.get('/', async (req, res, next) => {
     genre,
     genres,
     location,
-    regionCode,
-    provinceCode,
-    cityMunicipalityCode,
+    cityMunicipality,
+    province,
     minPrice,
     maxPrice,
     sort,
@@ -142,28 +106,28 @@ router.get('/', async (req, res, next) => {
 
   try {
     const result = await pool.query(
-      `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
-              p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url, p.youtube_video_url
+      `SELECT u.user_id AS id, p.stage_name, COALESCE(p.bio, '') AS bio, COALESCE(p.genres, '{}') AS genres,
+              p.city_municipality, p.province, p.starting_price,
+              COALESCE(p.event_types, '{}') AS event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
-       JOIN musician_profiles p ON p.user_id = u.id
-       WHERE u.role = 'musician' AND u.is_active = TRUE
+       JOIN musician_profiles p ON p.user_id = u.user_id
+       WHERE u.role = 'musician' AND u.account_status = 'active'
          ${completeProfilePredicate}
-         AND ($1 = '' OR p.stage_name ILIKE $2 OR p.bio ILIKE $2 OR p.city ILIKE $2
-              OR EXISTS (SELECT 1 FROM unnest(p.genres) AS g(value) WHERE g.value ILIKE $2))
+         AND ($1 = '' OR p.stage_name ILIKE $2 OR p.bio ILIKE $2
+              OR p.city_municipality ILIKE $2 OR p.province ILIKE $2
+              OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.genres, '{}')) AS g(value) WHERE g.value ILIKE $2))
          AND ($3::text IS NULL OR $3 = ANY(p.event_types))
          AND ($4::text[] IS NULL OR EXISTS (
               SELECT 1
-              FROM unnest(p.genres) AS profile_genre(value)
+              FROM unnest(COALESCE(p.genres, '{}')) AS profile_genre(value)
               JOIN unnest($4::text[]) AS selected_genre(value)
                 ON LOWER(profile_genre.value) = LOWER(selected_genre.value)
          ))
-         AND ($5::text IS NULL OR p.city ILIKE $6)
-         AND ($7::text IS NULL OR p.region_code = $7)
-         AND ($8::text IS NULL OR p.province_code = $8)
-         AND ($9::text IS NULL OR p.city_municipality_code = $9)
-         AND ($10::numeric IS NULL OR p.starting_price >= $10)
-         AND ($11::numeric IS NULL OR p.starting_price <= $11)
+         AND ($5::text IS NULL OR CONCAT_WS(', ', p.city_municipality, p.province) ILIKE $6)
+         AND ($7::text IS NULL OR p.city_municipality ILIKE $8)
+         AND ($9::text IS NULL OR p.province ILIKE $10)
+         AND ($11::numeric IS NULL OR p.starting_price >= $11)
+         AND ($12::numeric IS NULL OR p.starting_price <= $12)
        ORDER BY ${orderBy}
        LIMIT 100`,
       [
@@ -173,9 +137,10 @@ router.get('/', async (req, res, next) => {
         selectedGenres.length ? selectedGenres : null,
         location ?? null,
         location ? `%${location}%` : null,
-        regionCode ?? null,
-        provinceCode ?? null,
-        cityMunicipalityCode ?? null,
+        cityMunicipality ?? null,
+        cityMunicipality ? `%${cityMunicipality}%` : null,
+        province ?? null,
+        province ? `%${province}%` : null,
         minPrice ?? null,
         maxPrice ?? null,
       ],
@@ -190,12 +155,12 @@ router.get('/', async (req, res, next) => {
 router.get('/featured', async (_req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
-              p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url, p.youtube_video_url
+      `SELECT u.user_id AS id, p.stage_name, COALESCE(p.bio, '') AS bio, COALESCE(p.genres, '{}') AS genres,
+              p.city_municipality, p.province, p.starting_price,
+              COALESCE(p.event_types, '{}') AS event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
-       JOIN musician_profiles p ON p.user_id = u.id
-       WHERE u.role = 'musician' AND u.is_active = TRUE
+       JOIN musician_profiles p ON p.user_id = u.user_id
+       WHERE u.role = 'musician' AND u.account_status = 'active'
          ${completeProfilePredicate}
        ORDER BY p.stage_name ASC
        LIMIT 12`,
@@ -229,30 +194,28 @@ router.patch('/me/profile', async (req, res, next) => {
   try {
     const result = await pool.query(
       `INSERT INTO musician_profiles (
-         user_id, stage_name, bio, genres, city, region_code, province_code,
-         city_municipality_code, starting_price, event_types, youtube_video_url, updated_at
+         musician_profile_id, user_id, stage_name, bio, genres, city_municipality,
+         province, starting_price, event_types, youtube_video_url, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
        ON CONFLICT (user_id) DO UPDATE
        SET stage_name = EXCLUDED.stage_name, bio = EXCLUDED.bio,
-           genres = EXCLUDED.genres, city = EXCLUDED.city,
-           region_code = EXCLUDED.region_code, province_code = EXCLUDED.province_code,
-           city_municipality_code = EXCLUDED.city_municipality_code,
+           genres = EXCLUDED.genres, city_municipality = EXCLUDED.city_municipality,
+           province = EXCLUDED.province,
            starting_price = EXCLUDED.starting_price, event_types = EXCLUDED.event_types,
            youtube_video_url = EXCLUDED.youtube_video_url,
            updated_at = NOW()
-       RETURNING user_id AS id, stage_name, bio, genres, city, region_code,
-                 province_code, city_municipality_code, starting_price,
-                 event_types, profile_image_url, youtube_video_url`,
+       RETURNING user_id AS id, stage_name, COALESCE(bio, '') AS bio, COALESCE(genres, '{}') AS genres,
+                 city_municipality, province, starting_price,
+                 COALESCE(event_types, '{}') AS event_types, profile_image_url, youtube_video_url`,
       [
+        randomUUID(),
         req.user.id,
         profile.stageName,
         profile.bio,
         profile.genres,
-        profile.city,
-        profile.regionCode,
-        profile.provinceCode,
-        profile.cityMunicipalityCode,
+        profile.cityMunicipality,
+        profile.province,
         profile.startingPrice,
         profile.eventTypes,
         profile.youtubeVideoUrl,
@@ -286,12 +249,12 @@ async function sendMusicianProfile(
 ) {
   try {
     const result = await pool.query(
-      `SELECT u.id, p.stage_name, p.bio, p.genres, p.city, p.region_code,
-              p.province_code, p.city_municipality_code, p.starting_price,
-              p.event_types, p.profile_image_url, p.youtube_video_url
+      `SELECT u.user_id AS id, p.stage_name, COALESCE(p.bio, '') AS bio, COALESCE(p.genres, '{}') AS genres,
+              p.city_municipality, p.province, p.starting_price,
+              COALESCE(p.event_types, '{}') AS event_types, p.profile_image_url, p.youtube_video_url
        FROM users u
-       JOIN musician_profiles p ON p.user_id = u.id
-       WHERE u.id = $1 AND u.role = 'musician' AND u.is_active = TRUE
+       JOIN musician_profiles p ON p.user_id = u.user_id
+       WHERE u.user_id = $1 AND u.role = 'musician' AND u.account_status = 'active'
          ${requireCompleteProfile ? completeProfilePredicate : ''}`,
       [id],
     )

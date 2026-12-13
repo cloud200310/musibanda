@@ -3,21 +3,29 @@ import test from 'node:test'
 import {
   administratorPasswordSchema,
   changePasswordSchema,
+  generatedMusicianStageNameSchema,
   loginSchema,
   passwordSchema,
+  profileSchema,
   registerSchema,
 } from './auth.js'
 
 const validRegistration = {
-  fullName: 'Avery Music',
+  firstName: 'Avery',
+  middleName: 'Mae',
+  lastName: 'Music',
   email: 'avery@example.com',
   password: 'music123',
-  phone: '+639171234567',
+  contactNumber: '+639171234567',
   role: 'customer',
 }
 
 test('registration accepts customer and musician roles only', () => {
   assert.equal(registerSchema.safeParse(validRegistration).success, true)
+  assert.equal(registerSchema.safeParse({ ...validRegistration, middleName: '' }).success, true)
+  assert.equal(registerSchema.safeParse({ ...validRegistration, middleName: undefined }).success, true)
+  assert.equal(registerSchema.safeParse({ ...validRegistration, firstName: '' }).success, false)
+  assert.equal(registerSchema.safeParse({ ...validRegistration, lastName: '' }).success, false)
   assert.equal(
     registerSchema.safeParse({ ...validRegistration, role: 'musician' }).success,
     true,
@@ -26,6 +34,27 @@ test('registration accepts customer and musician roles only', () => {
     registerSchema.safeParse({ ...validRegistration, role: 'admin' }).success,
     false,
   )
+})
+
+test('generated musician stage names must fit the database column', () => {
+  assert.equal(generatedMusicianStageNameSchema.safeParse('🎵'.repeat(150)).success, true)
+  const tooLong = generatedMusicianStageNameSchema.safeParse('🎵'.repeat(151))
+  assert.equal(tooLong.success, false)
+  if (!tooLong.success) {
+    assert.match(tooLong.error.issues[0]?.message ?? '', /150-character limit/)
+  }
+})
+
+test('account profile updates accept separate names and an optional middle name', () => {
+  const profile = {
+    firstName: 'Avery',
+    middleName: '',
+    lastName: 'Music',
+    contactNumber: null,
+  }
+  assert.equal(profileSchema.safeParse(profile).success, true)
+  assert.equal(profileSchema.safeParse({ ...profile, middleName: 'M'.repeat(101) }).success, false)
+  assert.equal(profileSchema.safeParse({ ...profile, firstName: '' }).success, false)
 })
 
 test('registration accepts 8 to 64 characters without character-type requirements', () => {

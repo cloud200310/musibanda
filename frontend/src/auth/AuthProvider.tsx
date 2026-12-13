@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AuthContext, type User } from './AuthContext'
+import { AuthContext, type User, type UserProfileInput } from './AuthContext'
 import { ApiError, apiRequest } from '../lib/api'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -40,10 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const register = useCallback(async (input: {
-    fullName: string
+    firstName: string
+    middleName: string
+    lastName: string
     email: string
     password: string
-    phone: string
+    contactNumber: string | null
     role: 'customer' | 'musician'
   }) => {
     const result = await apiRequest<{ user: User }>('/auth/register', {
@@ -52,6 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     setUser(result.user)
     setSessionError('')
+    return result.user
+  }, [])
+
+  const updateProfile = useCallback(async (input: UserProfileInput) => {
+    const result = await apiRequest<{ user: User }>('/auth/profile', {
+      method: 'PATCH',
+      body: input,
+    })
+    setUser(result.user)
     return result.user
   }, [])
 
@@ -71,8 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionError,
     login,
     register,
+    updateProfile,
     updateProfileImage,
     logout,
-  }), [user, loading, sessionError, login, register, updateProfileImage, logout])
+  }), [user, loading, sessionError, login, register, updateProfile, updateProfileImage, logout])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

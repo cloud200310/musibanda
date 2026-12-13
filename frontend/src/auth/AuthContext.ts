@@ -3,12 +3,21 @@ import { createContext } from 'react'
 export type AccountRole = 'admin' | 'customer' | 'musician'
 export type User = {
   id: string
-  fullName: string
+  firstName: string
+  middleName: string | null
+  lastName: string
   email: string
-  phone: string
+  contactNumber: string | null
   role: AccountRole
-  isActive: boolean
+  accountStatus: 'active' | 'inactive'
   profileImageUrl: string | null
+}
+
+export type UserProfileInput = {
+  firstName: string
+  middleName: string
+  lastName: string
+  contactNumber: string | null
 }
 
 export type AuthContextValue = {
@@ -17,12 +26,15 @@ export type AuthContextValue = {
   sessionError: string
   login: (email: string, password: string, rememberMe: boolean) => Promise<User>
   register: (input: {
-    fullName: string
+    firstName: string
+    middleName: string
+    lastName: string
     email: string
     password: string
-    phone: string
+    contactNumber: string | null
     role: 'customer' | 'musician'
   }) => Promise<User>
+  updateProfile: (input: UserProfileInput) => Promise<User>
   updateProfileImage: (profileImageUrl: string) => void
   logout: () => Promise<void>
 }

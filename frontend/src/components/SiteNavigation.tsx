@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { getAssetUrl } from '../lib/api'
 import { getBrowseMusiciansUrl, moreEvents, popularEvents } from '../lib/events'
+import { getUserDisplayName } from '../lib/users'
 import BrandLogo from './BrandLogo'
 
 function EventLinks({ onSelect }: { onSelect: () => void }) {
@@ -130,13 +131,13 @@ function SiteNavigation() {
           <div className="relative hidden lg:block">
             <button type="button" aria-expanded={accountOpen} aria-haspopup="true" onClick={() => setAccountOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/5">
               <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white">{avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <UserRound size={15} />}</span>
-              <span className="max-w-36 truncate">{user.fullName}</span>
+              <span className="max-w-36 truncate">{getUserDisplayName(user)}</span>
               <ChevronDown size={15} className={`transition ${accountOpen ? 'rotate-180' : ''}`} />
             </button>
             {accountOpen && (
               <div className="absolute right-0 top-full z-50 mt-3 w-60 rounded-2xl border border-[#303642] bg-[#1B1F29] p-2 shadow-2xl shadow-black/40">
                 <div className="border-b border-[#303642] px-3 py-2">
-                  <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
+                  <p className="truncate text-sm font-semibold text-white">{getUserDisplayName(user)}</p>
                   <p className="mt-0.5 text-xs capitalize text-slate-400">{user.role}</p>
                 </div>
                 {accountLinks.map((item) => (
@@ -184,7 +185,7 @@ function SiteNavigation() {
                   <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-600 text-white">
                     {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <UserRound size={15} />}
                   </span>
-                  <span className="truncate">{user.fullName}</span>
+                  <span className="truncate">{getUserDisplayName(user)}</span>
                 </p>
                 <p className="px-3 pb-2 text-xs capitalize text-slate-400">{user.role}</p>
                 {accountLinks.map((item) => <Link key={item.href} to={item.href} onClick={closeMenu} className="block rounded-xl px-3 py-3 text-sm text-white/80 hover:bg-white/5 hover:text-blue-300">{item.label}</Link>)}

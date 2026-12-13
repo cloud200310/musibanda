@@ -8,11 +8,25 @@ export const passwordSchema = z
 export const administratorPasswordSchema = passwordSchema
 
 export const registerSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254),
+  firstName: z.string().trim().min(1).max(100),
+  middleName: z.string().trim().max(100).optional().default(''),
+  lastName: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(255),
   password: passwordSchema,
-  phone: z.string().trim().min(7).max(30),
+  contactNumber: z.string().trim().min(7).max(38).nullable().optional().default(null),
   role: z.enum(['customer', 'musician']),
+})
+
+export const generatedMusicianStageNameSchema = z.string().refine(
+  (stageName) => Array.from(stageName).length <= 150,
+  'The generated musician stage name exceeds the 150-character limit. Shorten the name before creating the musician profile.',
+)
+
+export const profileSchema = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  middleName: z.string().trim().max(100).nullable().optional().default(''),
+  lastName: z.string().trim().min(1).max(100),
+  contactNumber: z.string().trim().min(7).max(38).nullable(),
 })
 
 export const changePasswordSchema = z.object({
