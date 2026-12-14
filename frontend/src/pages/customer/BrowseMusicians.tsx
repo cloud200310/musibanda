@@ -89,7 +89,7 @@ export default function BrowseMusicians() {
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {musicians.map((musician) => (
                 <article key={musician.id} className="overflow-hidden rounded-2xl border border-[#303642] bg-[#1B1F29] transition duration-200 hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-xl hover:shadow-black/20">
-                  <div className="relative grid aspect-[1.4] place-items-center overflow-hidden bg-[#111827]">
+                  <div className="relative grid aspect-square place-items-center overflow-hidden bg-[#111827]">
                     {getAssetUrl(musician.profile_image_url) ? <img src={getAssetUrl(musician.profile_image_url) ?? undefined} alt={`${musician.stage_name} profile`} loading="lazy" className="h-full w-full object-cover" /> : <Music2 size={48} className="text-blue-400/70" />}
                     {musician.genres.length > 0 && <span className="absolute bottom-3 left-3 rounded-full border border-white/10 bg-[#0B0D12]/85 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">{musician.genres.slice(0, 3).join(' · ')}</span>}
                   </div>
