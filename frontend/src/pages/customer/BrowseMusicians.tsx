@@ -89,15 +89,14 @@ export default function BrowseMusicians() {
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {musicians.map((musician) => (
                 <article key={musician.id} className="overflow-hidden rounded-2xl border border-[#303642] bg-[#1B1F29] transition duration-200 hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-xl hover:shadow-black/20">
-                  <div className="relative grid aspect-[1.65] place-items-center overflow-hidden bg-[#111827]">
+                  <div className="relative grid aspect-[1.4] place-items-center overflow-hidden bg-[#111827]">
                     {getAssetUrl(musician.profile_image_url) ? <img src={getAssetUrl(musician.profile_image_url) ?? undefined} alt={`${musician.stage_name} profile`} loading="lazy" className="h-full w-full object-cover" /> : <Music2 size={48} className="text-blue-400/70" />}
                     {musician.genres.length > 0 && <span className="absolute bottom-3 left-3 rounded-full border border-white/10 bg-[#0B0D12]/85 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">{musician.genres.slice(0, 3).join(' · ')}</span>}
                   </div>
                   <div className="p-5">
                     <h2 className="text-lg font-bold text-white">{musician.stage_name}</h2>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400"><MapPin size={15} />{[musician.city_municipality, musician.province].filter(Boolean).join(', ') || 'Location not provided'}</p>
-                    <p className="mt-4 min-h-10 line-clamp-3 text-sm leading-5 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
-                    {musician.bio && <Link to={`/musicians/${musician.id}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-300 transition hover:text-blue-200">Read more <ArrowRight size={13} /></Link>}
+                    <p className="mt-3 min-h-10 line-clamp-2 text-sm leading-5 text-slate-300">{musician.bio || 'This musician has not added a description yet.'}</p>
                     {musician.event_types.length > 0 && <p className="mt-3 text-xs text-slate-400">Events: {musician.event_types.slice(0, 3).join(' · ')}</p>}
                     <p className="mt-4 text-sm font-semibold text-white">{musician.starting_price !== null ? `From ${pesoFormatter.format(Number(musician.starting_price))}` : 'Contact for rates'}</p>
                     <div className="mt-5 grid grid-cols-2 gap-2">
