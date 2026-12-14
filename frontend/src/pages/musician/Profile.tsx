@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Play } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import ProfileImageUpload from '../../components/ProfileImageUpload'
@@ -52,10 +52,18 @@ export default function MusicianProfileEditor() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  const shouldScrollToFeedback = useRef(false)
   const profileSuggestions = [
     form.genres.length === 0 ? 'Add at least one music genre' : '',
     !form.cityMunicipality.trim() ? 'Add your city or municipality' : '',
   ].filter((field) => field !== '')
+
+  useEffect(() => {
+    if (!shouldScrollToFeedback.current || (!error && !success)) return
+    shouldScrollToFeedback.current = false
+    feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [error, success])
 
   useEffect(() => {
     let active = true
@@ -85,6 +93,7 @@ export default function MusicianProfileEditor() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    shouldScrollToFeedback.current = true
     setError('')
     setSuccess('')
     setSaving(true)
@@ -147,8 +156,12 @@ export default function MusicianProfileEditor() {
           )}
         </div>
         <form onSubmit={saveProfile} className="mt-8 space-y-6 rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-8">
-          {error && <p role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{error}</p>}
-          {success && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">{success}</p>}
+          {(error || success) && (
+            <div ref={feedbackRef}>
+              {error && <p role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{error}</p>}
+              {success && <p role="status" className="rounded-xl border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">{success}</p>}
+            </div>
+          )}
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="text-sm font-semibold text-slate-200">Stage or band name
               <input required minLength={2} maxLength={150} value={form.stageName} onChange={(event) => setForm({ ...form, stageName: event.target.value })} placeholder={user ? `${user.firstName} ${user.lastName}` : 'Your performer name'} className="mt-2 w-full rounded-xl border border-[#303642] bg-[#111827] px-4 py-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15" />
