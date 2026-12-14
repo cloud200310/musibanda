@@ -66,10 +66,8 @@ export const profileSchema = z.object({
   eventTypes: z.array(z.string().trim().min(1).max(80)).max(25).refine(uniqueValues, 'Choose each event type only once.'),
   youtubeVideoUrl: youtubeVideoUrlSchema.nullable().optional().default(null),
 })
-const completeProfilePredicate = `
+const publicProfilePredicate = `
   AND NULLIF(BTRIM(p.stage_name), '') IS NOT NULL
-  AND CARDINALITY(COALESCE(p.genres, '{}')) > 0
-  AND NULLIF(BTRIM(p.city_municipality), '') IS NOT NULL
 `
 
 function isMusician(user: AuthenticatedUser | undefined): user is AuthenticatedUser {
@@ -112,7 +110,7 @@ router.get('/', async (req, res, next) => {
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.user_id
        WHERE u.role = 'musician' AND u.account_status = 'active'
-         ${completeProfilePredicate}
+         ${publicProfilePredicate}
          AND ($1 = '' OR p.stage_name ILIKE $2 OR p.bio ILIKE $2
               OR p.city_municipality ILIKE $2 OR p.province ILIKE $2
               OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.genres, '{}')) AS g(value) WHERE g.value ILIKE $2))
@@ -161,7 +159,7 @@ router.get('/featured', async (_req, res, next) => {
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.user_id
        WHERE u.role = 'musician' AND u.account_status = 'active'
-         ${completeProfilePredicate}
+         ${publicProfilePredicate}
        ORDER BY p.stage_name ASC
        LIMIT 12`,
     )
@@ -245,7 +243,7 @@ async function sendMusicianProfile(
   id: string,
   res: Response,
   next: NextFunction,
-  requireCompleteProfile = true,
+  requirePublicProfile = true,
 ) {
   try {
     const result = await pool.query(
@@ -255,7 +253,7 @@ async function sendMusicianProfile(
        FROM users u
        JOIN musician_profiles p ON p.user_id = u.user_id
        WHERE u.user_id = $1 AND u.role = 'musician' AND u.account_status = 'active'
-         ${requireCompleteProfile ? completeProfilePredicate : ''}`,
+         ${requirePublicProfile ? publicProfilePredicate : ''}`,
       [id],
     )
     const musician = result.rows[0]

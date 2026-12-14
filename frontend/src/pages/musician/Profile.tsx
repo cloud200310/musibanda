@@ -52,10 +52,9 @@ export default function MusicianProfileEditor() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const missingRequiredFields = [
-    !form.stageName.trim() ? 'Stage or band name' : '',
-    form.genres.length === 0 ? 'At least one music genre' : '',
-    !form.cityMunicipality.trim() ? 'City or municipality' : '',
+  const profileSuggestions = [
+    form.genres.length === 0 ? 'Add at least one music genre' : '',
+    !form.cityMunicipality.trim() ? 'Add your city or municipality' : '',
   ].filter((field) => field !== '')
 
   useEffect(() => {
@@ -135,16 +134,16 @@ export default function MusicianProfileEditor() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Musician account</p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">Your musician profile</h1>
         <p className="mt-3 text-sm leading-6 text-slate-400">Set the details customers will see when they browse musicians. Your account information is not shown in public listings.</p>
-        <div className={`mt-6 rounded-xl border px-4 py-3 text-sm ${missingRequiredFields.length > 0 ? 'border-amber-800 bg-amber-950/30 text-amber-100' : 'border-emerald-800 bg-emerald-950/30 text-emerald-100'}`}>
-          {missingRequiredFields.length > 0 ? (
+        <div className={`mt-6 rounded-xl border px-4 py-3 text-sm ${profileSuggestions.length > 0 ? 'border-amber-800 bg-amber-950/30 text-amber-100' : 'border-emerald-800 bg-emerald-950/30 text-emerald-100'}`}>
+          {profileSuggestions.length > 0 ? (
             <>
-              <p className="font-semibold">Your profile is not shown in Browse Musicians until you complete these details:</p>
+              <p className="font-semibold">Your profile can appear in Browse Musicians now. Add these details to help customers discover you:</p>
               <ul className="mt-2 list-inside list-disc space-y-1">
-                {missingRequiredFields.map((field) => <li key={field}>{field}</li>)}
+                {profileSuggestions.map((field) => <li key={field}>{field}</li>)}
               </ul>
             </>
           ) : (
-            <p className="font-semibold">Your profile is ready to appear in Browse Musicians. A short biography helps customers learn about you. Save your profile to update your listing.</p>
+            <p className="font-semibold">Your profile can appear in Browse Musicians. A short biography helps customers learn about you. Save your profile to update your listing.</p>
           )}
         </div>
         <form onSubmit={saveProfile} className="mt-8 space-y-6 rounded-2xl border border-[#303642] bg-[#1B1F29] p-5 sm:p-8">

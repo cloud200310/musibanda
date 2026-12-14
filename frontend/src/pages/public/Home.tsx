@@ -326,7 +326,7 @@ function Home() {
             <div className="mt-8 rounded-2xl border border-dashed border-[#303642] bg-[#111827] px-6 py-10 text-center">
               <Music2 size={30} className="mx-auto text-slate-500" />
               <p className="mt-4 font-semibold text-white">No featured musicians yet.</p>
-              <p className="mt-2 text-sm text-slate-400">Musician profiles appear here after their owners complete their profile.</p>
+              <p className="mt-2 text-sm text-slate-400">No musician profiles are available to feature right now. Check back soon.</p>
             </div>
           ) : (
             <div
